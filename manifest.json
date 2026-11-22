@@ -1,6 +1,6 @@
 {
-  "name": "Speaking Practice",
-  "short_name": "Speak",
+  "name": "SpeakUp",
+  "short_name": "SpeakUp",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
