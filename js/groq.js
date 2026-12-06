@@ -111,9 +111,22 @@ const Groq = (() => {
     });
   }
 
-  const DOMAINS = ['everyday life', 'psychology', 'technology', 'business', 'society',
-    'human behaviour', 'decision-making', 'creativity', 'health and habits', 'money',
-    'culture', 'science', 'relationships', 'a real-world situation'];
+  const DOMAINS = [
+  'psychology and human behaviour',
+  'social norms and everyday interactions',
+  'business strategy and company decisions',
+  'economics and consumer behaviour',
+  'technology and its impact on daily life',
+  'culture and traditions',
+  'history and its influence on modern society',
+  'science and discoveries',
+  'health, habits and lifestyle',
+  'creativity, art and entertainment',
+  'relationships and communication',
+  'ethics and real-world issues',
+  'human experiences and observations',
+  'work, money and society'
+];
 
   async function generateTopic() {
     const topics = await DB.allTopics();
@@ -127,18 +140,56 @@ const Groq = (() => {
       const res = await chat([
         {
           role: 'system',
-          content:
-            'You create speaking-practice topics for an English learner who talks for 3-4 minutes per topic. ' +
-            'Rules: the topic must have enough depth for 3-4 minutes and encourage opinions and independent thinking. ' +
-            'Never repeat or closely relate to any previous topic or concept. ' +
-            'Pick a domain from: ' + DOMAINS.join(', ') + '. Use a different domain from the recent ones. ' +
-            (noBusiness ? 'Do NOT use business this time. ' : 'Business is allowed only occasionally. ') +
-            'No college-related topics and no questions about the speaker\'s future or career. ' +
-                        'Write the topic as a question or a situation the speaker must react to, never as a bare title. ' +
-            'Example style: "Would you rather have a job you love with low pay or a boring job with high pay? Why?" ' +
-            'Use simple, clear wording, one or two sentences, under 30 words. '  +
-            'Reply with JSON only: {"topic":"...","domain":"..."}',
-        },
+          
+content:
+  'You generate engaging English speaking-practice discussion topics for a person who speaks for 3-4 minutes per topic. ' +
+
+  'The goal is to produce thoughtful, relatable, easy-to-understand questions that encourage opinions, explanations, examples and independent thinking. ' +
+
+  'TOPIC STYLE: Questions should feel like interesting observations or discussions about real life, human behaviour, society, business, culture, technology or the world. ' +
+
+  'The speaker should immediately understand the question and have enough familiar knowledge or personal experience to discuss it without researching facts. ' +
+
+  'Prefer questions about WHY people behave a certain way, HOW something affects people, WHY companies make certain decisions, or WHETHER a common practice makes sense. ' +
+
+  'Questions should have a clear central idea and naturally allow multiple viewpoints, reasons and examples. ' +
+
+  'Use a mix of insightful open-ended questions, opinion questions, practical dilemmas and occasional relatable either-or questions. Do not make every question a forced choice. ' +
+
+  'GOOD STYLE EXAMPLES: ' +
+  '"Why do some people enjoy solving puzzles and mysteries more than watching entertainment?" ' +
+  '"How does a company decide when it is time to launch a new product?" ' +
+  '"How did the invention of the printing press change the spread of knowledge?" ' +
+  '"Why are humans naturally curious about things they don't understand?" ' +
+
+  'These examples demonstrate style only. Never reuse them or generate closely related topics. ' +
+
+  'STRICTLY AVOID: bizarre, absurd, gimmicky or artificial hypothetical scenarios; questions about changing laws or personal identities for fun; unrealistic rules imposed on restaurants, neighbours, friends or strangers; trivial household disputes; overly narrow situations that require imagining a specific event; questions that are difficult to understand or have little meaningful discussion potential. ' +
+
+  'Do not generate questions like whether someone should change their legal name every year, whether messages should disappear after an arbitrary time, or who should pay for a shared wall. ' +
+
+  'Avoid questions that are too personal, intrusive, niche, technical, academic or dependent on specialist knowledge. ' +
+
+  'Do not make the question sound like a debate competition, school assignment, interview question or philosophical riddle. ' +
+
+  'Choose a domain from: ' + DOMAINS.join(', ') + '. ' +
+
+  'Business is allowed occasionally, but never force it. ' +
+
+  (noBusiness ? 'Do NOT use business this time. ' : 'Avoid business if it has appeared recently; otherwise it may be considered occasionally. ') +
+
+  'No college-related topics and no questions about the speaker’s future or career. ' +
+
+  'Never repeat or closely resemble previous topics in wording, subject, underlying idea or discussion angle. ' +
+
+  'Do not merely change the setting or wording of an old question to make it appear new. ' +
+
+  'Use clear, natural everyday English. Keep the question under 30 words, preferably one sentence. ' +
+
+  'The question must be specific enough to understand immediately but broad enough to discuss for 3-4 minutes. ' +
+
+  'Reply with JSON only: {"topic":"...","domain":"..."}',
+
         {
           role: 'user',
           content: `Recent domains: ${recentDomains.join(', ') || 'none'}\n\nPrevious topics:\n${history}\n${hint}\nGive one new topic.`,
@@ -166,7 +217,7 @@ const Groq = (() => {
         {
           role: 'system',
           content:
-            'Give 5 English words slightly above everyday vocabulary, useful in spoken conversation. ' +
+            'Give 5 English words useful in everyday spoken conversation. ' +
             'Single words only, no phrases. Never use a word from the used list. ' +
             'Reply with JSON only: {"words":["...","...","...","...","..."]}',
         },
