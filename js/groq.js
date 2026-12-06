@@ -111,9 +111,20 @@ const Groq = (() => {
     });
   }
 
-  const DOMAINS = ['everyday life', 'psychology', 'technology', 'business', 'society',
-    'human behaviour', 'decision-making', 'creativity', 'health and habits', 'money',
-    'culture', 'science', 'relationships', 'a real-world situation'];
+  const DOMAINS = [
+  'psychology and human behaviour',
+  'social norms and everyday interactions',
+  'technology and its impact on daily life',
+  'culture and traditions',
+  'history and its influence on modern society',
+  'science and discoveries',
+  'health, habits and lifestyle',
+  'creativity, art and entertainment',
+  'relationships and communication',
+  'ethics and real-world issues',
+  'human experiences and observations',
+  'movies and sports '  
+];
 
   async function generateTopic() {
     const topics = await DB.allTopics();
@@ -128,14 +139,15 @@ const Groq = (() => {
         {
           role: 'system',
           content:
-            'You create speaking-practice topics for an English learner who talks for 3-4 minutes per topic. ' +
-            'Rules: the topic must have enough depth for 3-4 minutes and encourage opinions and independent thinking. ' +
+            'You create English speaking-practice discussion topics for a person who speaks for 3-4 minutes per topic. ' +
+            'Rules: The goal is to produce thoughtful, relatable, easy-to-understand questions that encourage opinions, explanations, examples and independent thinking. ' +
             'Never repeat or closely relate to any previous topic or concept. ' +
+            'Questions should have a clear central idea and naturally allow multiple viewpoints, reasons and examples. ' +
+
             'Pick a domain from: ' + DOMAINS.join(', ') + '. Use a different domain from the recent ones. ' +
-            (noBusiness ? 'Do NOT use business this time. ' : 'Business is allowed only occasionally. ') +
             'No college-related topics and no questions about the speaker\'s future or career. ' +
                         'Write the topic as a question or a situation the speaker must react to, never as a bare title. ' +
-            'Example style: "Would you rather have a job you love with low pay or a boring job with high pay? Why?" ' +
+            'Example style: "Why do some inventions fail even when they solve a real problem?" ' +
             'Use simple, clear wording, one or two sentences, under 30 words. '  +
             'Reply with JSON only: {"topic":"...","domain":"..."}',
         },
@@ -166,7 +178,7 @@ const Groq = (() => {
         {
           role: 'system',
           content:
-            'Give 5 English words slightly above everyday vocabulary, useful in spoken conversation. ' +
+            'Give 5 English words useful in everyday spoken conversation. ' +
             'Single words only, no phrases. Never use a word from the used list. ' +
             'Reply with JSON only: {"words":["...","...","...","...","..."]}',
         },
