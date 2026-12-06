@@ -112,18 +112,11 @@ const Groq = (() => {
   }
 
   const DOMAINS = [
-  'psychology and human behaviour',
-  'social norms and everyday interactions',
-  'technology and its impact on daily life',
   'culture and traditions',
-  'history and its influence on modern society',
   'science and discoveries',
-  'health, habits and lifestyle',
   'creativity, art and entertainment',
-  'relationships and communication',
-  'ethics and real-world issues',
-  'human experiences and observations',
-  'movies and sports '  
+  'movies and web series' , 
+  'sports '  
 ];
 
   async function generateTopic() {
