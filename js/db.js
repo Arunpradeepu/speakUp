@@ -76,7 +76,7 @@ const DB = (() => {
     return (await all('topics')).sort((a, b) => a.createdAt - b.createdAt);
   }
   async function topicsForDay(day) {
-    return (await allTopics()).filter(t => t.day === day && !t.skipped);
+    return (await allTopics()).filter(t => t.day === day && !t.skipped && (t.duration > 0 || t.transcript));
   }
   async function usedTopicTexts() {
     return (await allTopics()).map(t => t.text);
@@ -96,7 +96,7 @@ const DB = (() => {
 
   /* ── vocab ── */
   async function allVocabWords() {
-    return (await all('vocab')).flatMap(v => v.words);
+    return (await all('vocab')).flatMap(v => (v.words || []).map(w => typeof w === 'string' ? w : (w.word || ''))).filter(Boolean);
   }
   async function allVocabDays() {
     return (await all('vocab')).sort((a, b) => b.day.localeCompare(a.day));

@@ -20,17 +20,18 @@ const Backup = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  /* day = 'YYYY-MM-DD' for one day, or null for everything */
-  async function make(day) {
-    const topics   = (await DB.allTopics()).filter(t => !day || t.day === day);
-    const sessions = (await DB.all('sessions')).filter(s => !day || s.day === day);
-    const vocab    = await DB.all('vocab');
-    const entries  = day ? [] : await DB.all('entries');
-    const keys     = day ? topics.map(t => t.id) : await DB.audioKeys();
+  /* period = 'YYYY-MM-DD' (daily) or 'YYYY-MM' (monthly), or null for everything */
+  async function make(period) {
+    const match = d => !period || (d && d.startsWith(period));
+    const topics   = (await DB.allTopics()).filter(t => match(t.day));
+    const sessions = (await DB.all('sessions')).filter(s => match(s.day));
+    const vocab    = (await DB.all('vocab')).filter(v => match(v.day));
+    const entries  = period ? [] : await DB.all('entries');
+    const keys     = period ? topics.map(t => t.id) : await DB.audioKeys();
 
     const parts = [
       '{"app":"speak-practice","v":1,"made":' + Date.now() +
-      ',"day":' + JSON.stringify(day) +
+      ',"day":' + JSON.stringify(period) +
       ',"topics":'   + JSON.stringify(topics) +
       ',"sessions":' + JSON.stringify(sessions) +
       ',"vocab":'    + JSON.stringify(vocab) +
@@ -49,11 +50,12 @@ const Backup = (() => {
         ',"data":"' + await toB64(rec.blob) + '"}');
     }
     parts.push(']}');
-    return { parts, n };
+    return { parts, n, count: topics.length + sessions.length + vocab.length };
   }
 
-  async function run(day, name, kind) {
-    const { parts, n } = await make(day);
+  async function run(period, name, kind, requireData = false) {
+    const { parts, n, count } = await make(period);
+    if (requireData && !count && !n) return null;
     download(parts, name);
     await DB.setMeta('lastBackup', { at: Date.now(), name, kind });
     return n;
@@ -63,6 +65,9 @@ const Backup = (() => {
   function auto() {
     const day = DB.dayKey();
     return run(day, `speak-${day}.json`, 'daily');
+  }
+  function month(monthKey) {
+    return run(monthKey, `speak-${monthKey}.json`, 'monthly', true);
   }
   function full() {
     return run(null, `speak-full-${DB.dayKey()}.json`, 'full');
@@ -115,34 +120,142 @@ const Backup = (() => {
 
   $('homeSettingsBtn').addEventListener('click', status);
 
-  $('backupBtn').addEventListener('click', async () => {
-    const b = $('backupBtn');
+  const MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  async function openBackupModal() {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth() + 1;
+
+    const topics = await DB.allTopics();
+    const yearsSet = new Set([curY]);
+    topics.forEach(t => {
+      const y = parseInt(String(t.day || '').slice(0, 4), 10);
+      if (y) yearsSet.add(y);
+    });
+    const years = [...yearsSet].sort((a, b) => b - a);
+
+    $('backupMonthSelect').innerHTML = MONTHS.map((name, i) => {
+      const val = String(i + 1).padStart(2, '0');
+      return `<option value="${val}"${i + 1 === curM ? ' selected' : ''}>${name}</option>`;
+    }).join('');
+    $('backupYearSelect').innerHTML = years.map(y =>
+      `<option value="${y}"${y === curY ? ' selected' : ''}>${y}</option>`).join('');
+
+    setMsg($('backupModalMsg'), '');
+    $('backupDownloadBtn').disabled = false;
+    $('backupModal').classList.remove('hidden');
+  }
+  function closeBackupModal() { $('backupModal').classList.add('hidden'); }
+
+  $('backupBtn').addEventListener('click', openBackupModal);
+  $('backupModalClose').addEventListener('click', closeBackupModal);
+  $('backupModalCancel').addEventListener('click', closeBackupModal);
+  $('backupModal').addEventListener('click', e => {
+    if (e.target === $('backupModal')) closeBackupModal();
+  });
+
+  $('backupDownloadBtn').addEventListener('click', async () => {
+    const b = $('backupDownloadBtn');
+    const y = $('backupYearSelect').value;
+    const m = $('backupMonthSelect').value;
+    const monthKey = `${y}-${m}`;
+    const label = `${MONTHS[+m - 1]} ${y}`;
+
     b.disabled = true;
-    setMsg($('backupMsg'), 'Preparing backup…');
+    setMsg($('backupModalMsg'), `Preparing ${label} backup…`);
     try {
-      const n = await full();
-      await status();
-      toast(`Backup downloaded (${n} recordings)`);
-    } catch (err) { setMsg($('backupMsg'), err.message, true); }
+      const n = await month(monthKey);
+      if (n === null) {
+        setMsg($('backupModalMsg'), `No data found for ${label}`, true);
+      } else {
+        await status();
+        closeBackupModal();
+        toast(`${label} backup downloaded (${n} recordings)`);
+      }
+    } catch (err) {
+      setMsg($('backupModalMsg'), err.message, true);
+    }
     b.disabled = false;
   });
 
-  $('restoreBtn').addEventListener('click', () => $('restoreFile').click());
-  $('restoreFile').addEventListener('change', async e => {
+  /* ── multi-file restore modal ── */
+  let queuedFiles = [];
+
+  function renderRestoreList() {
+    const list = $('restoreFileList');
+    if (!queuedFiles.length) {
+      list.innerHTML = '<div class="muted" style="padding:6px 0">No files selected yet.</div>';
+      $('restoreConfirmBtn').disabled = true;
+      return;
+    }
+    list.innerHTML = queuedFiles.map((f, i) => `
+      <div class="restore-item">
+        <span class="restore-name">${esc(f.name)}</span>
+        <button class="restore-rm" data-rm="${i}" aria-label="Remove">✕</button>
+      </div>`).join('');
+    $('restoreConfirmBtn').disabled = false;
+    $('restoreConfirmBtn').textContent = `Restore ${queuedFiles.length} file${queuedFiles.length > 1 ? 's' : ''}`;
+  }
+
+  function openRestoreModal() {
+    queuedFiles = [];
+    setMsg($('restoreModalMsg'), '');
+    renderRestoreList();
+    $('restoreModal').classList.remove('hidden');
+  }
+  function closeRestoreModal() { $('restoreModal').classList.add('hidden'); }
+
+  $('restoreBtn').addEventListener('click', openRestoreModal);
+  $('restoreModalClose').addEventListener('click', closeRestoreModal);
+  $('restoreModalCancel').addEventListener('click', closeRestoreModal);
+  $('restoreModal').addEventListener('click', e => {
+    if (e.target === $('restoreModal')) closeRestoreModal();
+  });
+
+  $('restoreAddFilesBtn').addEventListener('click', () => $('restoreFile').click());
+  $('restoreFile').addEventListener('change', e => {
     const files = [...e.target.files];
     e.target.value = '';
-    if (!files.length) return;
-    const m = $('backupMsg');
+    files.forEach(f => {
+      if (!queuedFiles.some(q => q.name === f.name && q.size === f.size)) queuedFiles.push(f);
+    });
+    setMsg($('restoreModalMsg'), '');
+    renderRestoreList();
+  });
+
+  $('restoreFileList').addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]');
+    if (!rm) return;
+    queuedFiles.splice(+rm.dataset.rm, 1);
+    renderRestoreList();
+  });
+
+  $('restoreConfirmBtn').addEventListener('click', async () => {
+    if (!queuedFiles.length) return;
+    const b = $('restoreConfirmBtn');
+    const add = $('restoreAddFilesBtn');
+    b.disabled = true;
+    add.disabled = true;
+    const m = $('restoreModalMsg');
     let topics = 0, audio = 0;
     try {
-      for (let i = 0; i < files.length; i++) {
-        setMsg(m, `Restoring ${i + 1} of ${files.length}…`);
-        const c = await restoreOne(files[i]);
+      for (let i = 0; i < queuedFiles.length; i++) {
+        setMsg(m, `Restoring ${i + 1} of ${queuedFiles.length}: ${queuedFiles[i].name}…`);
+        const c = await restoreOne(queuedFiles[i]);
         topics += c.topics; audio += c.audio;
       }
-      setMsg(m, `Restored ${topics} topics and ${audio} recordings`);
+      setMsg($('backupMsg'), `Restored ${topics} topics and ${audio} recordings from ${queuedFiles.length} file${queuedFiles.length > 1 ? 's' : ''}`);
+      closeRestoreModal();
       toast('Restore complete');
-    } catch (err) { setMsg(m, err.message, true); }
+    } catch (err) {
+      setMsg(m, err.message, true);
+    }
+    add.disabled = false;
+    b.disabled = !queuedFiles.length;
   });
 
   /* ── PWA ── */
@@ -150,5 +263,5 @@ const Backup = (() => {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
-  return { auto, full };
+  return { auto, month, full };
 })();

@@ -4,7 +4,7 @@
    audio playback, polish, day feedback
 ═══════════════════════════════════════════ */
 const Results = (() => {
-  const R = { day: '', topics: [], session: null, tab: 0, fix: -1, url: null, tok: 0 };
+  const R = { day: '', topics: [], session: null, vocab: null, tab: 0, fix: -1, url: null, tok: 0 };
   const cur = () => R.topics[R.tab];
   const mins = s => Math.max(1, Math.round(s / 60));
 
@@ -18,6 +18,7 @@ const Results = (() => {
   async function load() {
     R.topics = await DB.topicsForDay(R.day);
     R.session = await DB.get('sessions', 'day-' + R.day);
+    R.vocab = await DB.get('vocab', R.day);
   }
   function render() {
     const secs = R.topics.reduce((a, t) => a + (t.duration || 0), 0);
@@ -66,6 +67,24 @@ const Results = (() => {
     Groq.findFillers(text).forEach(([a, b]) => {
       if (!list.some(r => a < r.b && b > r.a)) list.push({ a, b, kind: 'fill' });
     });
+    const vocabWords = ((R.vocab && R.vocab.words) || [])
+      .map(w => typeof w === 'string' ? w : (w && w.word) || '')
+      .filter(Boolean);
+    vocabWords.forEach(w => {
+      const s = w.toLowerCase().trim();
+      const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pat = s.endsWith('e')
+        ? escRe(s.slice(0, -1)) + '(?:e|es|ed|ing|d|ly)?'
+        : s.endsWith('y')
+          ? escRe(s.slice(0, -1)) + '(?:y|ies|ied|ying|ily)?'
+          : escRe(s) + '(?:s|es|ed|ing|d|ly|ally)?';
+      const re = new RegExp('\\b' + pat + '\\b', 'gi');
+      let m;
+      while ((m = re.exec(text))) {
+        const a = m.index, b = m.index + m[0].length;
+        if (!list.some(r => a < r.b && b > r.a)) list.push({ a, b, kind: 'vocab' });
+      }
+    });
     list.sort((x, y) => x.a - y.a);
     let html = '', pos = 0;
     list.forEach(r => {
@@ -73,7 +92,9 @@ const Results = (() => {
       const s = esc(text.slice(r.a, r.b));
       html += r.kind === 'err'
         ? `<span class="mk-err" data-i="${r.i}">${s}</span>`
-        : `<span class="mk-fill">${s}</span>`;
+        : r.kind === 'vocab'
+          ? `<span class="mk-vocab">${s}</span>`
+          : `<span class="mk-fill">${s}</span>`;
       pos = r.b;
     });
     return html + esc(text.slice(pos));
@@ -97,8 +118,9 @@ const Results = (() => {
     if (!t.transcript) {
       h += `<div class="muted" style="margin-top:18px;line-height:1.6">${
         t.duration > 0 ? esc(t.error || 'No transcript yet.') : 'Nothing was recorded for this topic.'}</div>`;
-      if (t.duration > 0)
-        h += `<div class="r-actions"><button class="btn-mint small" data-act="process">Transcribe</button></div>`;
+      h += `<div class="r-actions">${
+        t.duration > 0 ? '<button class="btn-mint small" data-act="process">Transcribe</button>' : ''
+      }<button class="btn-danger small" data-act="delete">Delete</button></div>`;
     } else {
       const s = t.stats;
       if (s) h += `<div class="chips"><span class="chip">${s.wpm} words/min</span>
@@ -108,7 +130,8 @@ const Results = (() => {
         <div class="transcript">${markedHTML(t)}</div>
         <div id="rFix"></div>
         <div class="legend muted"><span><span class="mk-err">&nbsp;&nbsp;</span> mistake</span>
-        <span><span class="mk-fill">&nbsp;&nbsp;</span> filler</span></div>`;
+        <span><span class="mk-fill">&nbsp;&nbsp;</span> filler</span>
+        <span><span class="mk-vocab">&nbsp;&nbsp;</span> today's word</span></div>`;
 
       if (t.analyzed && !(t.mistakes || []).length)
         h += `<div class="muted" style="margin-top:12px">No clear mistakes found in this one.</div>`;
@@ -117,10 +140,21 @@ const Results = (() => {
 
       h += `<div class="r-actions">
         ${t.analyzed ? '' : '<button class="btn-mint small" data-act="analyze">Check mistakes</button>'}
-        <button class="btn-outline small" data-act="polish">${t.polished ? 'Polish again' : 'AI Polish'}</button></div>`;
+        <button class="btn-outline small" data-act="polish">${t.polished ? 'Polish again' : 'AI Polish'}</button>
+        <button class="btn-danger small" data-act="delete">Delete</button></div>`;
 
       if (t.polished)
-        h += `<div class="polish-box"><div class="muted label" style="margin-bottom:8px">POLISHED VERSION</div>${esc(t.polished)}</div>`;
+        h += `<div class="polish-box">
+          <div class="polish-head">
+            <span class="muted label">POLISHED VERSION</span>
+            <button class="btn-mint small tts-btn" id="ttsBtn" data-act="tts">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <span id="ttsBtnText">Listen</span>
+            </button>
+          </div>
+          <div>${esc(t.polished)}</div>
+          <div class="tts-status" id="ttsStatus"></div>
+        </div>`;
     }
     return h + `<div class="r-msg" id="rMsg"></div></div>`;
   }
@@ -158,7 +192,7 @@ const Results = (() => {
       $('rTime').textContent = fmtT(a.currentTime) + ' / ' + fmtT(dur());
     };
     $('rPlay').onclick = () => {
-      if (a.paused) a.play().catch(err => toast('Cannot play: ' + err.message));
+      if (a.paused) { stopTTS(); a.play().catch(err => toast('Cannot play: ' + err.message)); }
       else a.pause();
     };
     $('rTrack').onclick = e => {
@@ -254,6 +288,127 @@ const Results = (() => {
     R.session = s;
   }
 
+  /* ── TTS playback (Orpheus, sentence-chunked) ── */
+  const TTS = {
+    playing: false, loading: false, idx: 0, total: 0,
+    audio: new Audio(), url: null, ctrl: null, cache: new Map(), runId: 0,
+  };
+
+  function updateTTSUI(statusText) {
+    const btn = $('ttsBtn'), txt = $('ttsBtnText'), st = $('ttsStatus');
+    if (txt) txt.textContent = (TTS.playing || TTS.loading) ? 'Stop' : 'Listen';
+    if (btn) btn.classList.toggle('btn-outline', TTS.playing || TTS.loading);
+    if (btn) btn.classList.toggle('btn-mint', !(TTS.playing || TTS.loading));
+    if (st && statusText !== undefined) st.textContent = statusText;
+  }
+
+  function stopTTS() {
+    TTS.runId++;
+    if (TTS.ctrl) { try { TTS.ctrl.abort(); } catch (_) {} TTS.ctrl = null; }
+    TTS.audio.onended = TTS.audio.onerror = null;
+    TTS.audio.pause();
+    TTS.audio.removeAttribute('src');
+    if (TTS.url) { URL.revokeObjectURL(TTS.url); TTS.url = null; }
+    TTS.playing = false;
+    TTS.loading = false;
+    TTS.idx = 0;
+    TTS.total = 0;
+    updateTTSUI('');
+  }
+
+  async function playTTS(t) {
+    if (TTS.playing || TTS.loading) { stopTTS(); return; }
+    if (!t || !t.polished) return;
+
+    const a = $('audioPlayer');
+    if (a && !a.paused) a.pause();
+
+    const chunks = Groq.chunkTTS(t.polished, 200);
+    if (!chunks.length) return;
+
+    const key = `${t.id}:${t.polished}`;
+    if (!TTS.cache.has(key)) TTS.cache.set(key, new Array(chunks.length));
+    const blobs = TTS.cache.get(key);
+
+    const runId = ++TTS.runId;
+    TTS.ctrl = new AbortController();
+    TTS.loading = true;
+    TTS.playing = false;
+    TTS.total = chunks.length;
+    const inflight = new Map();
+
+    const getChunk = i => {
+      if (blobs[i]) return Promise.resolve(blobs[i]);
+      if (inflight.has(i)) return inflight.get(i);
+      const p = Groq.tts(chunks[i], { signal: TTS.ctrl.signal }).then(b => {
+        blobs[i] = b;
+        inflight.delete(i);
+        return b;
+      });
+      inflight.set(i, p);
+      return p;
+    };
+
+    try {
+      for (let i = 0; i < chunks.length; i++) {
+        if (runId !== TTS.runId) return;
+        TTS.idx = i + 1;
+        if (!blobs[i]) {
+          TTS.loading = true;
+          updateTTSUI(`Loading part ${i + 1} of ${chunks.length}…`);
+        }
+        const blob = await getChunk(i);
+        if (runId !== TTS.runId) return;
+
+        // Prefetch next chunk while this one plays
+        if (i + 1 < chunks.length && !blobs[i + 1]) {
+          getChunk(i + 1).catch(() => {});
+        }
+
+        TTS.loading = false;
+        TTS.playing = true;
+        updateTTSUI(`Playing ${i + 1} of ${chunks.length}`);
+
+        if (TTS.url) URL.revokeObjectURL(TTS.url);
+        TTS.url = URL.createObjectURL(blob);
+        TTS.audio.src = TTS.url;
+
+        await new Promise((res, rej) => {
+          TTS.audio.onended = res;
+          TTS.audio.onerror = () => rej(new Error('Could not play audio'));
+          TTS.audio.play().catch(rej);
+        });
+      }
+      if (runId === TTS.runId) stopTTS();
+    } catch (err) {
+      if (runId !== TTS.runId || err.name === 'AbortError') return;
+      stopTTS();
+      if ($('ttsStatus')) $('ttsStatus').textContent = err.message;
+      toast(err.message);
+    }
+  }
+
+  async function deleteTopic(t) {
+    if (!t || !confirm('Delete this topic and its recording?')) return;
+    stopAudio();
+    await DB.remove('topics', t.id);
+    await DB.remove('audio', t.id);
+    if (R.session) {
+      R.session.topicIds = (R.session.topicIds || []).filter(id => id !== t.id);
+      if (R.session.topicIds.length) await DB.put('sessions', R.session);
+      else await DB.remove('sessions', R.session.id);
+    }
+    await load();
+    toast('Topic deleted');
+    if (!R.topics.length) {
+      goHome();
+      return;
+    }
+    R.tab = Math.min(typeof R.tab === 'number' ? R.tab : 0, R.topics.length - 1);
+    R.fix = -1;
+    render();
+  }
+
   $('resultsBody').addEventListener('click', async e => {
     const mk = e.target.closest('.mk-err');
     if (mk) {
@@ -265,6 +420,8 @@ const Results = (() => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act, t = cur();
+    if (act === 'tts') { playTTS(t); return; }
+    if (act === 'delete') { await deleteTopic(t); return; }
     b.disabled = true;
     const msg = $('rMsg');
     if (msg) { msg.style.color = 'var(--mint)'; msg.textContent = 'Working…'; }
@@ -272,12 +429,12 @@ const Results = (() => {
     try {
       if (act === 'process') { await transcribeFull(t); await analyzeFull(t); }
       else if (act === 'analyze') await analyzeFull(t);
-      else if (act === 'polish') { t.polished = await Groq.polish(t.transcript); await DB.put('topics', t); }
+      else if (act === 'polish') { stopTTS(); t.polished = await Groq.polish(t.transcript); await DB.put('topics', t); }
       else if (act === 'fb') await makeFeedback();
     } catch (ex) { err = ex.message; }
     await renderBody();
     if (err && $('rMsg')) { $('rMsg').style.color = ''; $('rMsg').textContent = err; }
   });
 
-  return { openDay };
+  return { openDay, stopTTS };
 })();

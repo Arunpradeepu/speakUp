@@ -7,9 +7,19 @@
 const Settings = (() => {
   const DEFAULT_STT = 'whisper-large-v3-turbo';
   const DEFAULT_LLM = 'llama-3.3-70b-versatile';
+  const DEFAULT_TTS = 'canopylabs/orpheus-v1-english';
+  const DEFAULT_TOPICS = [
+    'everyday life', 'psychology', 'technology', 'business', 'society',
+    'human behaviour', 'decision-making', 'creativity', 'health and habits', 'money',
+    'culture', 'science', 'relationships', 'real-world situations',
+    'travel', 'communication', 'philosophy', 'books and films', 'environment', 'food and lifestyle',
+  ];
 
   const read  = (k, d = '') => localStorage.getItem(k) || d;
   const write = (k, v)      => localStorage.setItem(k, v);
+  const readJSON = (k, d) => {
+    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; }
+  };
 
   return {
     get pin()        { return read('vd_pin'); },
@@ -24,15 +34,40 @@ const Settings = (() => {
     get llmModel()   { return read('vd_llm_model', DEFAULT_LLM); },
     set llmModel(v)  { write('vd_llm_model', v); },
 
+    get ttsModel()   { return read('vd_tts_model', DEFAULT_TTS); },
+    set ttsModel(v)  { write('vd_tts_model', v); },
+
+    get defaultTopics() { return DEFAULT_TOPICS; },
+    get topicPrefs()    { return readJSON('vd_topic_prefs', DEFAULT_TOPICS.slice(0, 14)); },
+    set topicPrefs(v)   { write('vd_topic_prefs', JSON.stringify(v)); },
+
+    get customTopics()  { return readJSON('vd_custom_topics', []); },
+    set customTopics(v) { write('vd_custom_topics', JSON.stringify(v)); },
+
+    get theme()         { return read('vd_theme', 'dark'); },
+    set theme(v)        { write('vd_theme', v); },
+
+    get streakGoal()    { return parseInt(read('vd_streak_goal', '60'), 10) || 60; },
+    set streakGoal(v)   { write('vd_streak_goal', String(Math.max(1, parseInt(v, 10) || 60))); },
+
     /* used by backup (chunk 8). The API key is never exported. */
     exportable() {
-      return { pin: this.pin, sttModel: this.sttModel, llmModel: this.llmModel };
+      return {
+        pin: this.pin, sttModel: this.sttModel, llmModel: this.llmModel,
+        ttsModel: this.ttsModel, topicPrefs: this.topicPrefs, customTopics: this.customTopics,
+        theme: this.theme, streakGoal: this.streakGoal,
+      };
     },
     importFrom(o) {
       if (!o) return;
       if (o.pin)      this.pin = o.pin;
       if (o.sttModel) this.sttModel = o.sttModel;
       if (o.llmModel) this.llmModel = o.llmModel;
+      if (o.ttsModel) this.ttsModel = o.ttsModel;
+      if (Array.isArray(o.topicPrefs))   this.topicPrefs = o.topicPrefs;
+      if (Array.isArray(o.customTopics)) this.customTopics = o.customTopics;
+      if (o.theme)      this.theme = o.theme;
+      if (o.streakGoal) this.streakGoal = o.streakGoal;
     },
   };
 })();

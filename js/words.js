@@ -5,10 +5,20 @@
 const Words = (() => {
   const open = new Set();
 
+  const wordStr = w => typeof w === 'string' ? w : (w && w.word) || '';
+  function wordRegex(w) {
+    const s = String(w || '').toLowerCase().trim();
+    if (!s) return null;
+    const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (s.endsWith('e')) return new RegExp('\\b' + escRe(s.slice(0, -1)) + '(?:e|es|ed|ing|d|ly)?\\b', 'i');
+    if (s.endsWith('y')) return new RegExp('\\b' + escRe(s.slice(0, -1)) + '(?:y|ies|ied|ying|ily)?\\b', 'i');
+    return new RegExp('\\b' + escRe(s) + '(?:s|es|ed|ing|d|ly|ally)?\\b', 'i');
+  }
+
   async function load() {
     const list = $('wordsList');
     const days = await DB.allVocabDays();
-    const topics = (await DB.allTopics()).filter(t => !t.skipped);
+    const topics = (await DB.allTopics()).filter(t => !t.skipped && (t.duration > 0 || t.transcript));
     const today = DB.dayKey();
     list.innerHTML = '';
 
@@ -30,7 +40,10 @@ const Words = (() => {
     days.forEach(d => {
       const text = topics.filter(t => t.day === d.day)
         .map(t => (t.transcript || '').toLowerCase()).join(' ');
-      const used = d.words.filter(w => new RegExp('\\b' + w + '(s|es|ed|ing|d)?\\b').test(text)).length;
+      const used = d.words.filter(w => {
+        const re = wordRegex(wordStr(w));
+        return re && re.test(text);
+      }).length;
       const shown = open.has(d.day);
       const card = document.createElement('div');
       card.className = 'word-day';
@@ -44,10 +57,20 @@ const Words = (() => {
           <span class="muted">${shown ? 'Hide' : 'Tap to reveal'}</span>
         </div>
         ${shown ? `<div class="word-chips">${d.words.map(w => {
-          const ok = new RegExp('\\b' + w + '(s|es|ed|ing|d)?\\b').test(text);
-          return `<span class="word-chip">${esc(w)}${ok ? ' <span class="mint">✓</span>' : ''}</span>`;
-        }).join('')}</div>` : ''}`;
-      card.addEventListener('click', () => {
+          const s = wordStr(w);
+          const m = typeof w === 'object' && w ? (w.meaning || '') : '';
+          const re = wordRegex(s);
+          const ok = re && re.test(text);
+          return `<span class="word-chip" title="${esc(m)}">${esc(s)}${ok ? ' <span class="mint">✓</span>' : ''}</span>`;
+        }).join('')}</div>
+        ${d.words.some(w => typeof w === 'object' && w && w.meaning) ? `<div class="word-defs">${d.words.map(w => {
+          const s = wordStr(w);
+          const m = (w && w.meaning) || '';
+          const ex = (w && w.example) || '';
+          return m ? `<div class="word-def-row"><b>${esc(s)}</b>: ${esc(m)}${ex ? ` <span class="muted">— "${esc(ex)}"</span>` : ''}</div>` : '';
+        }).join('')}</div>` : ''}` : ''}`;
+      card.addEventListener('click', e => {
+        if (e.target.closest('.word-defs')) return;
         open.has(d.day) ? open.delete(d.day) : open.add(d.day);
         load();
       });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#121214" />
+  <meta name="theme-color" content="#131020" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="logo.jpeg">
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -52,6 +52,13 @@
         <h1 class="h1">SpeakUp</h1>
       </div>
       <div class="hdr-actions">
+        <button class="icon-btn" id="themeToggleBtn" aria-label="Toggle theme">
+          <svg id="themeSunIc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="themeMoonIc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="icon-btn" id="homeTopicsBtn" aria-label="Topic preferences">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </button>
         <button class="icon-btn" id="homeSettingsBtn" aria-label="Settings">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -61,10 +68,48 @@
       </div>
     </div>
 
-    <div class="card stats">
-      <div><div class="stat-num mint" id="statStreak">0</div><div class="muted">day streak</div></div>
-      <div><div class="stat-num" id="statTopics">0</div><div class="muted">topics so far</div></div>
-      <div><div class="stat-num" id="statToday">0m</div><div class="muted">today</div></div>
+    <div class="section-label">STREAKS</div>
+    <div class="streaks-bento">
+      <div class="streak-hero-card">
+        <svg class="streak-ribbons" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+          <circle cx="90" cy="92" r="46" fill="url(#srGlow)"/>
+          <path d="M22 96c14-10 26 2 24 20-2 14 14 26 26 20-16 14-38 8-44-10-4-12-10-20-6-30z" fill="url(#sr1)" opacity=".85"/>
+          <path d="M164 62c-18 2-32 14-30 32 2 14-8 28-20 34 18 4 36-8 42-28 4-14 12-26 8-38z" fill="url(#sr2)" opacity=".88"/>
+          <path d="M134 120c10-6 20 2 16 16-4 14-18 22-30 16 8-6 14-18 14-32z" fill="url(#sr3)" opacity=".78"/>
+          <path d="M62 28c10-6 20-4 24 4-8 4-16 4-24-4z" fill="#A65E6E" opacity=".55"/>
+          <defs>
+            <radialGradient id="srGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(90 92) scale(46)"><stop stop-color="#FFFFFF" stop-opacity=".18"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+            <linearGradient id="sr1" x1="20" y1="90" x2="68" y2="142" gradientUnits="userSpaceOnUse"><stop stop-color="#6A72C8"/><stop offset="1" stop-color="#9A5C7E"/></linearGradient>
+            <linearGradient id="sr2" x1="164" y1="62" x2="114" y2="132" gradientUnits="userSpaceOnUse"><stop stop-color="#E8B8A2"/><stop offset="1" stop-color="#C9646C"/></linearGradient>
+            <linearGradient id="sr3" x1="148" y1="118" x2="120" y2="154" gradientUnits="userSpaceOnUse"><stop stop-color="#D96B6B"/><stop offset="1" stop-color="#8A3F54"/></linearGradient>
+          </defs>
+        </svg>
+        <div class="streak-hero-lbl">Current Streak</div>
+        <div class="streak-hero-num" id="statWeekStreak">0</div>
+        <div class="streak-hero-unit" id="statWeekUnit">Weeks</div>
+      </div>
+      <div class="streak-stack">
+        <div class="streak-mini-card">
+          <div class="streak-mini-txt">
+            <span class="muted">Longest</span>
+            <strong>Daily Streak</strong>
+          </div>
+          <div class="streak-mini-val daily">
+            <span class="streak-mini-num" id="statLongestDaily">0</span>
+            <span class="streak-mini-unit" id="statLongestDailyUnit">Days</span>
+          </div>
+        </div>
+        <div class="streak-mini-card">
+          <div class="streak-mini-txt">
+            <span class="muted">Total</span>
+            <strong>Time Spent</strong>
+          </div>
+          <div class="streak-mini-val weekly">
+            <span class="streak-mini-num" id="statTotalMins">0</span>
+            <span class="streak-mini-unit" id="statTotalMinsUnit">Mins</span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="section-label">PAST DAYS</div>
@@ -72,21 +117,56 @@
   </div>
 
   <!-- ═════════ SESSION ═════════ -->
-  <div id="sessionScreen" class="screen" data-state="idle">
+  <div id="sessionScreen" class="screen" data-state="idle" data-mode="ai">
     <div class="top-row">
       <button class="icon-btn" id="sessionBack" aria-label="Back">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
+      <div class="mode-toggle" id="modeToggle" role="group" aria-label="Practice mode">
+        <button type="button" class="mode-btn active" data-mode="ai">AI</button>
+        <button type="button" class="mode-btn" data-mode="self">Self</button>
+        <button type="button" class="mode-btn" data-mode="fun">Fun</button>
+      </div>
       <span class="muted" id="topicCounter">Topic 1 today</span>
     </div>
 
     <div class="topic-card" id="topicCard">
       <div class="muted label">YOUR TOPIC</div>
       <p class="topic-text" id="topicText">Tap the button below and a fresh topic appears here.</p>
+      <textarea id="selfTopicInput" class="self-topic-input" rows="3" placeholder="Type your own topic (optional)…"></textarea>
+    </div>
+
+    <div class="session-hints on-ready">
+      <div class="hint-pills">
+        <button type="button" class="hint-pill" id="sessionWordsToggle" style="display:none">
+          <span>Today's words</span>
+          <span class="hint-chev">▾</span>
+        </button>
+        <button type="button" class="hint-pill" id="frameworkToggle">
+          <span>Structure hint</span>
+          <span class="hint-chev">▾</span>
+        </button>
+      </div>
+
+      <div class="session-hint-card hidden" id="sessionWordsBody">
+        <div class="word-chips" id="sessionWordChips" style="margin-top:0"></div>
+        <div class="word-def-detail muted" id="sessionWordDetail">Tap a word to see its meaning &amp; example.</div>
+      </div>
+
+      <div class="session-hint-card hidden" id="frameworkBody">
+        <div class="fw-tabs" id="fwTabs">
+          <button type="button" class="fw-tab active" data-fw="prep">PREP</button>
+          <button type="button" class="fw-tab" data-fw="ppf">Past · Present · Future</button>
+          <button type="button" class="fw-tab" data-fw="pcf">Problem · Cause · Fix</button>
+          <button type="button" class="fw-tab" data-fw="star">STAR</button>
+        </div>
+        <ul class="fw-steps" id="fwSteps"></ul>
+      </div>
     </div>
 
         <div class="session-center">
       <div class="stage">
+        <canvas id="waveCanvas" class="wave-canvas on-live" width="300" height="300"></canvas>
         <div class="rec-circle on-live" id="recCircle">
           <div class="rec-inner">
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>
@@ -106,6 +186,8 @@
         <div class="muted on-done on-ready" id="sessionStatus"></div>
       </div>
     </div>
+
+    <div class="fun-review" id="funReview"></div>
 
     <div class="session-actions">
       <div class="row2">
@@ -140,6 +222,52 @@
       </div>
     </div>
     <div class="words-list" id="wordsList"></div>
+  </div>
+
+  <!-- ═════════ PROGRESS ═════════ -->
+  <div id="progressScreen" class="screen">
+    <div class="home-header">
+      <div>
+        <div class="muted">Short-term &amp; long-term</div>
+        <h1 class="h1">Progress</h1>
+      </div>
+    </div>
+    <div class="progress-body" id="progressBody"></div>
+  </div>
+
+  <!-- ═════════ TOPIC PREFERENCES ═════════ -->
+  <div id="topicsScreen" class="screen">
+    <div class="top-row">
+      <button class="icon-btn" id="topicsBack" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="nav-title">Topic preferences</h2>
+      <span style="width:44px"></span>
+    </div>
+
+    <div class="settings-body">
+      <div class="settings-group">
+        <div class="section-label">ADD YOUR OWN</div>
+        <div class="card settings-card">
+          <div class="s-desc">Add any topic, interest, or keyword. The AI will generate speaking prompts from your active list.</div>
+          <div class="pref-input-row">
+            <input type="text" id="customTopicInput" class="field" placeholder="e.g. cricket, leadership, space…" autocomplete="off" />
+            <button class="btn-mint small" id="addTopicPrefBtn">Add</button>
+          </div>
+          <p class="field-msg" id="topicPrefMsg"></p>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="pref-hdr">
+          <span class="section-label" style="margin:0">CHOOSE TOPICS</span>
+          <span class="muted" id="topicPrefCount">0 selected</span>
+        </div>
+        <div class="card settings-card">
+          <div class="pref-chips" id="topicPrefChips"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ═════════ SETTINGS ═════════ -->
@@ -179,6 +307,10 @@
           <select id="llmModelSelect" class="field"></select>
           <input type="text" id="llmModelManual" class="field" placeholder="or type a model name" autocomplete="off" />
 
+          <label class="s-sub">Text-to-speech model (listen to polish)</label>
+          <select id="ttsModelSelect" class="field"></select>
+          <input type="text" id="ttsModelManual" class="field" placeholder="or type a model name" autocomplete="off" />
+
           <div class="row2">
             <button class="btn-outline small" id="refreshModelsBtn">Refresh list</button>
             <button class="btn-mint small" id="saveModelsBtn">Save models</button>
@@ -202,7 +334,7 @@
         <div class="section-label">BACKUP</div>
         <div class="card settings-card">
           <div class="s-label">Keep your recordings safe</div>
-          <div class="s-desc">A backup file downloads when you tap End for today. Restore brings everything back if Chrome ever clears the data.</div>
+          <div class="s-desc">A backup file downloads when you tap End for today. Export any month's data or restore one or more monthly backup files.</div>
           <div class="row2">
             <button class="btn-mint small" id="backupBtn">Backup now</button>
             <button class="btn-outline small" id="restoreBtn">Restore</button>
@@ -224,14 +356,73 @@
     </div>
   </div>
 
-  <!-- ═════════ SHARED: FAB + BOTTOM NAV (home & words only) ═════════ -->
-  <button class="fab" id="newSessionBtn" aria-label="Start practice">
-    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>
-  </button>
-  <nav class="bottom-nav" id="bottomNav">
-    <button class="nav-item" data-go="home">Home</button>
-    <span class="nav-gap"></span>
-    <button class="nav-item" data-go="words">Words</button>
+  <!-- ═════════ BACKUP MONTH MODAL ═════════ -->
+  <div class="modal-backdrop hidden" id="backupModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="nav-title">Export monthly backup</h3>
+        <button class="icon-btn modal-close" id="backupModalClose" aria-label="Close">✕</button>
+      </div>
+      <p class="s-desc">Choose the month and year to download as a JSON backup file.</p>
+      <div class="row2">
+        <div style="flex:1.4">
+          <label class="s-sub" for="backupMonthSelect">Month</label>
+          <select id="backupMonthSelect" class="field" style="margin-top:6px"></select>
+        </div>
+        <div style="flex:1">
+          <label class="s-sub" for="backupYearSelect">Year</label>
+          <select id="backupYearSelect" class="field" style="margin-top:6px"></select>
+        </div>
+      </div>
+      <p class="field-msg" id="backupModalMsg"></p>
+      <div class="row2">
+        <button class="btn-outline small" id="backupModalCancel" style="flex:1">Cancel</button>
+        <button class="btn-mint small" id="backupDownloadBtn" style="flex:1.4">Download JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════ MULTI-FILE RESTORE MODAL ═════════ -->
+  <div class="modal-backdrop hidden" id="restoreModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="nav-title">Restore backups</h3>
+        <button class="icon-btn modal-close" id="restoreModalClose" aria-label="Close">✕</button>
+      </div>
+      <p class="s-desc">Select one or more monthly JSON backup files to restore together.</p>
+      <button class="btn-outline small" id="restoreAddFilesBtn">+ Add JSON files</button>
+      <div class="restore-list" id="restoreFileList"></div>
+      <p class="field-msg" id="restoreModalMsg"></p>
+      <div class="row2">
+        <button class="btn-outline small" id="restoreModalCancel" style="flex:1">Cancel</button>
+        <button class="btn-mint small" id="restoreConfirmBtn" style="flex:1.4" disabled>Restore files</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════ SHARED: FLOATING PILL NAV (home, words & progress) ═════════ -->
+  <nav class="pill-nav" id="bottomNav">
+    <button class="pill-mic" id="newSessionBtn" aria-label="Start practice">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>
+    </button>
+    <button class="nav-item active" data-go="home">
+      <span class="nav-ic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      </span>
+      <span class="nav-lbl">Home</span>
+    </button>
+    <button class="nav-item" data-go="words">
+      <span class="nav-ic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </span>
+      <span class="nav-lbl">Words</span>
+    </button>
+    <button class="nav-item" data-go="progress">
+      <span class="nav-ic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </span>
+      <span class="nav-lbl">Progress</span>
+    </button>
   </nav>
 
   <audio id="audioPlayer" preload="metadata"></audio>
@@ -242,6 +433,7 @@
   <script src="js/session.js"></script>
   <script src="js/results.js"></script>
   <script src="js/words.js"></script>
+  <script src="js/progress.js"></script>
   <script src="js/backup.js"></script>
   <!-- Scripts get added here, chunk by chunk -->
 </body>

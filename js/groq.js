@@ -16,22 +16,31 @@ const Groq = (() => {
     if (m.includes('ogg')) return 'ogg';
     return 'webm';
   }
-  async function post(path, init, ms = 60000) {
+  async function post(path, init, ms = 60000, extSignal = null) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), ms);
+    const onAbort = () => ctrl.abort();
+    if (extSignal) {
+      if (extSignal.aborted) ctrl.abort();
+      else extSignal.addEventListener('abort', onAbort, { once: true });
+    }
     try {
       return await fetch(BASE + path, { ...init, signal: ctrl.signal });
     } catch (err) {
+      if (extSignal && extSignal.aborted) throw err;
       if (err.name === 'AbortError') throw new Error('Request timed out');
       throw new Error('Network error. Check your internet');
     } finally {
       clearTimeout(timer);
+      if (extSignal) extSignal.removeEventListener('abort', onAbort);
     }
   }
   async function failMsg(r, model) {
     const txt = await r.text().catch(() => '');
     if (r.status === 401) return 'Groq key was rejected. Check it in Settings';
     if (r.status === 429) return 'Groq rate limit reached. Wait a minute and try again';
+    if (/terms/i.test(txt) && (r.status === 400 || r.status === 403))
+      return `Accept the terms for "${model}" at console.groq.com first`;
     if (/model/i.test(txt) && (r.status === 400 || r.status === 404))
       return `Model "${model}" is not available. Pick another in Settings`;
     return `Groq ${r.status}: ${txt.slice(0, 160)}`;
@@ -111,15 +120,13 @@ const Groq = (() => {
     });
   }
 
-  const DOMAINS = ['everyday life', 'psychology', 'technology', 'business', 'society',
-    'human behaviour', 'decision-making', 'creativity', 'health and habits', 'money',
-    'culture', 'science', 'relationships', 'a real-world situation'];
-
   async function generateTopic() {
     const topics = await DB.allTopics();
     const used = topics.map(t => t.text);
+    const domains = Settings.topicPrefs.length ? Settings.topicPrefs : Settings.defaultTopics;
     const recentDomains = topics.slice(-8).map(t => t.domain).filter(Boolean);
-    const noBusiness = topics.slice(-5).some(t => t.domain === 'business');
+    const hasBusiness = domains.some(d => d.toLowerCase() === 'business');
+    const noBusiness = hasBusiness && topics.slice(-5).some(t => t.domain === 'business');
     const history = used.slice(-200).map(t => '- ' + t.slice(0, 110)).join('\n') || '(none yet)';
     let hint = '';
 
@@ -131,8 +138,8 @@ const Groq = (() => {
             'You create speaking-practice topics for an English learner who talks for 3-4 minutes per topic. ' +
             'Rules: the topic must have enough depth for 3-4 minutes and encourage opinions and independent thinking. ' +
             'Never repeat or closely relate to any previous topic or concept. ' +
-            'Pick a domain from: ' + DOMAINS.join(', ') + '. Use a different domain from the recent ones. ' +
-            (noBusiness ? 'Do NOT use business this time. ' : 'Business is allowed only occasionally. ') +
+            'Pick a domain or keyword from: ' + domains.join(', ') + '. Use a different one from the recent ones when possible. ' +
+            (noBusiness ? 'Do NOT use business this time. ' : '') +
             'No college-related topics and no questions about the speaker\'s future or career. ' +
                         'Write the topic as a question or a situation the speaker must react to, never as a bare title. ' +
             'Example style: "Would you rather have a job you love with low pay or a boring job with high pay? Why?" ' +
@@ -156,10 +163,25 @@ const Groq = (() => {
     throw new Error('Could not find a fresh topic. Try again');
   }
 
+  /* ── fun mode story starter ── */
+  async function generateStory() {
+    return await chat([
+      {
+        role: 'system',
+        content:
+          'Write the opening 20-30% of a fun, relatable short story (2-3 sentences, 30-45 words). ' +
+          'Use clear, everyday intermediate English (B1-B2 level) — natural and easy to follow, with no fancy, literary, or difficult vocabulary. ' +
+          'End at a simple, fun surprise or decision so the speaker can easily continue the story out loud. ' +
+          'Return ONLY the story opening text, no title or quotes.',
+      },
+      { role: 'user', content: 'Give me a fresh story opening.' },
+    ], { temperature: 0.9, max: 140 });
+  }
+
   /* ── vocabulary ── */
   async function generateVocab() {
     const used = await DB.allVocabWords();
-    const usedSet = new Set(used.map(w => w.toLowerCase()));
+    const usedSet = new Set(used.map(w => String(w).toLowerCase()));
     let got = [];
     for (let i = 0; i < 3 && got.length < 5; i++) {
       const res = await chat([
@@ -168,17 +190,47 @@ const Groq = (() => {
           content:
             'Give 5 English words slightly above everyday vocabulary, useful in spoken conversation. ' +
             'Single words only, no phrases. Never use a word from the used list. ' +
-            'Reply with JSON only: {"words":["...","...","...","...","..."]}',
+            'For each word include a short 4-8 word meaning and a short 6-12 word spoken example. ' +
+            'Reply with JSON only: {"words":[{"word":"...","meaning":"...","example":"..."}]}',
         },
         { role: 'user', content: 'Used words: ' + (used.join(', ') || 'none') },
-      ], { json: true, temperature: 0.9, max: 120 });
-      (res.words || (res._raw || '').split(/[\s,;\n]+/)).forEach(w => {
-        w = String(w).toLowerCase().trim();
-        if (/^[a-z-]+$/.test(w) && !usedSet.has(w) && !got.includes(w)) got.push(w);
+      ], { json: true, temperature: 0.9, max: 350 });
+      (res.words || []).forEach(item => {
+        const w = String(typeof item === 'string' ? item : (item && item.word) || '').toLowerCase().trim();
+        if (/^[a-z-]+$/.test(w) && !usedSet.has(w) && !got.some(g => g.word === w)) {
+          got.push({
+            word: w,
+            meaning: String((item && item.meaning) || '').trim(),
+            example: String((item && item.example) || '').trim(),
+          });
+        }
       });
     }
     if (got.length < 5) throw new Error('Could not get 5 new words. Try again');
     return got.slice(0, 5);
+  }
+
+  async function defineVocab(words) {
+    const list = words.map(w => typeof w === 'string' ? w : (w && w.word) || '').filter(Boolean);
+    if (!list.length) return [];
+    const res = await chat([
+      {
+        role: 'system',
+        content:
+          'For each given English word, provide a short 4-8 word meaning and a short 6-12 word spoken example sentence. ' +
+          'Reply with JSON only: {"words":[{"word":"...","meaning":"...","example":"..."}]}',
+      },
+      { role: 'user', content: 'Words: ' + list.join(', ') },
+    ], { json: true, temperature: 0.4, max: 400 });
+    const map = new Map((res.words || []).map(x => [String(x.word || '').toLowerCase().trim(), x]));
+    return list.map(w => {
+      const m = map.get(w.toLowerCase());
+      return {
+        word: w,
+        meaning: String((m && m.meaning) || '').trim(),
+        example: String((m && m.example) || '').trim(),
+      };
+    });
   }
 
   /* ── fillers & stats (local, no AI) ── */
@@ -326,10 +378,96 @@ const Groq = (() => {
     return fb;
   }
 
+  /* ── text-to-speech (Orpheus, <=200 chars/request) ── */
+  function chunkTTS(text, maxLen = 200) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    const sentences = (clean.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g) || [clean])
+      .map(s => s.trim()).filter(Boolean);
+
+    const pushWords = (out, str) => {
+      let cur = '';
+      for (const w of str.split(/\s+/)) {
+        if (!w) continue;
+        if (w.length > maxLen) {
+          if (cur) { out.push(cur); cur = ''; }
+          for (let i = 0; i < w.length; i += maxLen) out.push(w.slice(i, i + maxLen));
+        } else if (!cur) {
+          cur = w;
+        } else if (cur.length + 1 + w.length <= maxLen) {
+          cur += ' ' + w;
+        } else {
+          out.push(cur);
+          cur = w;
+        }
+      }
+      if (cur) out.push(cur);
+    };
+
+    const splitLong = s => {
+      const parts = [];
+      let cur = '';
+      const clauses = s.split(/(?<=[,;:\u2014–])\s+/);
+      for (const c of clauses) {
+        if (c.length > maxLen) {
+          if (cur) { parts.push(cur); cur = ''; }
+          pushWords(parts, c);
+        } else if (!cur) {
+          cur = c;
+        } else if (cur.length + 1 + c.length <= maxLen) {
+          cur += ' ' + c;
+        } else {
+          parts.push(cur);
+          cur = c;
+        }
+      }
+      if (cur) parts.push(cur);
+      return parts;
+    };
+
+    const chunks = [];
+    let buf = '';
+    for (const s of sentences) {
+      if (s.length > maxLen) {
+        if (buf) { chunks.push(buf); buf = ''; }
+        chunks.push(...splitLong(s));
+      } else if (!buf) {
+        buf = s;
+      } else if (buf.length + 1 + s.length <= maxLen) {
+        buf += ' ' + s;
+      } else {
+        chunks.push(buf);
+        buf = s;
+      }
+    }
+    if (buf) chunks.push(buf);
+    return chunks;
+  }
+
+  async function tts(text, { voice = 'autumn', signal = null } = {}) {
+    needKey();
+    const model = Settings.ttsModel;
+    const r = await post('/audio/speech', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${Settings.groqKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        input: String(text || '').slice(0, 200),
+        voice,
+        response_format: 'wav',
+      }),
+    }, 60000, signal);
+    if (!r.ok) throw new Error(await failMsg(r, model));
+    return await r.blob();
+  }
+
   return {
-    chat, transcribe, generateTopic, generateVocab,
+    chat, transcribe, generateTopic, generateStory, generateVocab, defineVocab,
     findFillers, stats, analyze, polish, dayFeedback,
-    addMistakeCounts, topRecurring,
+    addMistakeCounts, topRecurring, chunkTTS, tts,
   };
 })();
 

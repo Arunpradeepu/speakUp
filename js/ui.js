@@ -47,6 +47,7 @@ function showScreen(id) {
 function stopAudio() {
   const a = $('audioPlayer');
   if (a) { a.pause(); a.removeAttribute('src'); a.load(); }
+  if (typeof Results !== 'undefined' && Results.stopTTS) Results.stopTTS();
 }
 function goHome() { showScreen('homeScreen'); loadHome(); }
 
@@ -97,6 +98,52 @@ $('homeLockBtn').addEventListener('click', () => {
 });
 
 /* ═════════ HOME ═════════ */
+function calcLongestDaily(days) {
+  const sorted = [...new Set(days)].sort();
+  if (!sorted.length) return 0;
+  let best = 1, cur = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = new Date(sorted[i - 1] + 'T00:00:00').getTime();
+    const next = new Date(sorted[i] + 'T00:00:00').getTime();
+    if (Math.round((next - prev) / 864e5) === 1) {
+      cur++;
+      if (cur > best) best = cur;
+    } else cur = 1;
+  }
+  return best;
+}
+
+function weekStartKey(dayStr) {
+  const d = new Date(dayStr + 'T00:00:00');
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return DB.dayKey(d.getTime());
+}
+
+function calcWeeklyStreaks(days) {
+  const weeks = [...new Set(days.map(weekStartKey))].sort();
+  if (!weeks.length) return { current: 0, longest: 0 };
+
+  let longest = 1, cur = 1;
+  for (let i = 1; i < weeks.length; i++) {
+    const prev = new Date(weeks[i - 1] + 'T00:00:00').getTime();
+    const next = new Date(weeks[i] + 'T00:00:00').getTime();
+    if (Math.round((next - prev) / (7 * 864e5)) === 1) {
+      cur++;
+      if (cur > longest) longest = cur;
+    } else cur = 1;
+  }
+
+  const set = new Set(weeks);
+  let t = new Date(weekStartKey(DB.dayKey()) + 'T00:00:00').getTime();
+  if (!set.has(DB.dayKey(t))) t -= 7 * 864e5;
+  let current = 0;
+  while (set.has(DB.dayKey(t))) {
+    current++;
+    t -= 7 * 864e5;
+  }
+  return { current, longest };
+}
+
 function calcStreak(days) {
   const set = new Set(days);
   let t = Date.now();
@@ -110,15 +157,27 @@ async function loadHome() {
   $('homeDate').textContent = new Date().toLocaleDateString('en-IN',
     { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const topics = (await DB.allTopics()).filter(t => !t.skipped);
+  const topics = (await DB.allTopics()).filter(t => !t.skipped && (t.duration > 0 || t.transcript));
   const byDay = {};
   topics.forEach(t => (byDay[t.day] = byDay[t.day] || []).push(t));
   const days = Object.keys(byDay).sort().reverse();
 
-  const todaySecs = (byDay[DB.dayKey()] || []).reduce((a, t) => a + (t.duration || 0), 0);
-  $('statStreak').textContent = calcStreak(days);
-  $('statTopics').textContent = topics.length;
-  $('statToday').textContent = Math.round(todaySecs / 60) + 'm';
+  const currentDays = calcStreak(days);
+  const longestDaily = calcLongestDaily(days);
+  const totalMins = Math.round(topics.reduce((a, t) => a + (t.duration || 0), 0) / 60);
+
+  if (currentDays >= 7) {
+    const w = Math.floor(currentDays / 7);
+    $('statWeekStreak').textContent = w;
+    $('statWeekUnit').textContent = w === 1 ? 'Week' : 'Weeks';
+  } else {
+    $('statWeekStreak').textContent = currentDays;
+    $('statWeekUnit').textContent = currentDays === 1 ? 'Day' : 'Days';
+  }
+  $('statLongestDaily').textContent = longestDaily;
+  $('statLongestDailyUnit').textContent = longestDaily === 1 ? 'Day' : 'Days';
+  $('statTotalMins').textContent = totalMins;
+  $('statTotalMinsUnit').textContent = totalMins === 1 ? 'Min' : 'Mins';
 
   const list = $('daysList');
   list.innerHTML = '';
@@ -153,13 +212,115 @@ $('newSessionBtn').addEventListener('click', () => {
 });
 document.querySelectorAll('.nav-item').forEach(b =>
   b.addEventListener('click', () => {
-    if (b.dataset.go === 'home') goHome();
-    else {
+    const go = b.dataset.go;
+    if (go === 'home') goHome();
+    else if (go === 'words') {
       showScreen('wordsScreen');
       if (typeof Words !== 'undefined') Words.load();
-      else $('wordsList').innerHTML = '<div class="empty">Words come in chunk 7.</div>';
+    } else if (go === 'progress') {
+      showScreen('progressScreen');
+      if (typeof Progress !== 'undefined') Progress.load();
     }
   }));
+
+/* ═════════ THEME TOGGLE ═════════ */
+function applyTheme(t) {
+  const light = t === 'light';
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  const sun = $('themeSunIc'), moon = $('themeMoonIc');
+  if (sun && moon) {
+    sun.style.display = light ? 'none' : '';
+    moon.style.display = light ? '' : 'none';
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = light ? '#FAF7F5' : '#131020';
+}
+applyTheme(Settings.theme);
+$('themeToggleBtn').addEventListener('click', () => {
+  const next = Settings.theme === 'light' ? 'dark' : 'light';
+  Settings.theme = next;
+  applyTheme(next);
+});
+
+/* ═════════ TOPIC PREFERENCES ═════════ */
+$('homeTopicsBtn').addEventListener('click', openTopics);
+$('topicsBack').addEventListener('click', goHome);
+
+function renderTopicPrefs() {
+  const selected = new Set(Settings.topicPrefs);
+  const custom = Settings.customTopics;
+  const presets = Settings.defaultTopics;
+  const all = [...presets, ...custom.filter(c => !presets.includes(c))];
+  const customSet = new Set(custom);
+
+  $('topicPrefCount').textContent = `${selected.size} selected`;
+  const box = $('topicPrefChips');
+  box.innerHTML = all.map(t => {
+    const on = selected.has(t);
+    const isCustom = customSet.has(t);
+    return `<span class="pref-chip${on ? ' active' : ''}" data-topic="${esc(t)}">
+      <span>${esc(t)}</span>
+      ${isCustom ? `<span class="pref-chip-del" data-del="${esc(t)}" title="Remove">✕</span>` : ''}
+    </span>`;
+  }).join('');
+}
+
+function openTopics() {
+  $('customTopicInput').value = '';
+  setMsg($('topicPrefMsg'), '');
+  renderTopicPrefs();
+  showScreen('topicsScreen');
+}
+
+function addCustomTopic() {
+  const inp = $('customTopicInput');
+  const val = inp.value.trim().replace(/\s+/g, ' ');
+  const m = $('topicPrefMsg');
+  if (!val) return setMsg(m, 'Type a topic or keyword first', true);
+
+  const low = val.toLowerCase();
+  const presets = Settings.defaultTopics;
+  const custom = Settings.customTopics;
+  const existing = [...presets, ...custom].find(x => x.toLowerCase() === low);
+  const target = existing || val;
+
+  if (!existing) Settings.customTopics = [...custom, val];
+  const prefs = Settings.topicPrefs;
+  if (!prefs.includes(target)) Settings.topicPrefs = [...prefs, target];
+
+  inp.value = '';
+  setMsg(m, `Added "${target}"`);
+  renderTopicPrefs();
+}
+
+$('addTopicPrefBtn').addEventListener('click', addCustomTopic);
+$('customTopicInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); addCustomTopic(); }
+});
+
+$('topicPrefChips').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const t = del.dataset.del;
+    Settings.customTopics = Settings.customTopics.filter(x => x !== t);
+    Settings.topicPrefs = Settings.topicPrefs.filter(x => x !== t);
+    setMsg($('topicPrefMsg'), `Removed "${t}"`);
+    renderTopicPrefs();
+    return;
+  }
+  const chip = e.target.closest('.pref-chip');
+  if (!chip) return;
+  const t = chip.dataset.topic;
+  const prefs = Settings.topicPrefs;
+  if (prefs.includes(t)) {
+    if (prefs.length <= 1) return setMsg($('topicPrefMsg'), 'Keep at least 1 topic selected', true);
+    Settings.topicPrefs = prefs.filter(x => x !== t);
+  } else {
+    Settings.topicPrefs = [...prefs, t];
+  }
+  setMsg($('topicPrefMsg'), '');
+  renderTopicPrefs();
+});
 
 /* ═════════ SETTINGS ═════════ */
 $('homeSettingsBtn').addEventListener('click', openSettings);
@@ -170,6 +331,7 @@ const cachedModels = () => {
   try { return JSON.parse(localStorage.getItem(MODEL_CACHE)) || []; } catch (_) { return []; }
 };
 const isStt = id => /whisper/i.test(id);
+const isTts = id => /orpheus|tts|playai/i.test(id);
 const isLlm = id => !/whisper|guard|tts|orpheus|playai|embed/i.test(id);
 
 function fillSelect(sel, ids, current) {
@@ -181,8 +343,10 @@ function renderModelSelects() {
   const ids = cachedModels();
   fillSelect($('sttModelSelect'), ids.filter(isStt), Settings.sttModel);
   fillSelect($('llmModelSelect'), ids.filter(isLlm), Settings.llmModel);
+  fillSelect($('ttsModelSelect'), ids.filter(isTts), Settings.ttsModel);
   $('sttModelManual').value = '';
   $('llmModelManual').value = '';
+  $('ttsModelManual').value = '';
 }
 
 async function refreshModels(silent) {
@@ -231,13 +395,16 @@ $('refreshModelsBtn').addEventListener('click', () => refreshModels(false));
 
 $('sttModelSelect').addEventListener('change', () => { $('sttModelManual').value = ''; });
 $('llmModelSelect').addEventListener('change', () => { $('llmModelManual').value = ''; });
+$('ttsModelSelect').addEventListener('change', () => { $('ttsModelManual').value = ''; });
 
 $('saveModelsBtn').addEventListener('click', () => {
   const stt = $('sttModelManual').value.trim() || $('sttModelSelect').value;
   const llm = $('llmModelManual').value.trim() || $('llmModelSelect').value;
-  if (!stt || !llm) return setMsg($('modelsMsg'), 'Pick or type both models', true);
+  const tts = $('ttsModelManual').value.trim() || $('ttsModelSelect').value;
+  if (!stt || !llm || !tts) return setMsg($('modelsMsg'), 'Pick or type all models', true);
   Settings.sttModel = stt;
   Settings.llmModel = llm;
+  Settings.ttsModel = tts;
   renderModelSelects();
   setMsg($('modelsMsg'), 'Models saved');
 });
