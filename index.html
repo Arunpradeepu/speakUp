@@ -10,7 +10,7 @@
   <title>SpeakUp</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Nunito:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-screen="lock">
@@ -52,6 +52,9 @@
         <h1 class="h1">SpeakUp</h1>
       </div>
       <div class="hdr-actions">
+        <button class="icon-btn" id="homeLeaderboardBtn" aria-label="Leaderboard">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        </button>
         <button class="icon-btn" id="themeToggleBtn" aria-label="Toggle theme">
           <svg id="themeSunIc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
           <svg id="themeMoonIc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -235,6 +238,38 @@
     <div class="progress-body" id="progressBody"></div>
   </div>
 
+  <!-- ═════════ LEADERBOARD ═════════ -->
+  <div id="leaderboardScreen" class="screen">
+    <div class="top-row">
+      <button class="icon-btn" id="leaderboardBack" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="nav-title">Leaderboard</h2>
+      <button class="icon-btn" id="lbEditNameBtn" aria-label="Edit display name">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </button>
+    </div>
+
+    <div class="lb-body">
+      <div class="card settings-card hidden" id="lbNameCard">
+        <div class="s-label">Your leaderboard name</div>
+        <div class="s-desc">Only your name, total minutes, and longest streak are shared.</div>
+        <div class="pref-input-row">
+          <input type="text" id="lbNameInput" class="field" maxlength="24" placeholder="Enter display name…" autocomplete="off" />
+          <button class="btn-mint small" id="lbSaveNameBtn">Save</button>
+        </div>
+        <p class="field-msg" id="lbNameMsg"></p>
+      </div>
+
+      <div class="tabs" id="lbTabs" style="padding:0">
+        <button class="tab active" data-sort="minutes">Most Minutes</button>
+        <button class="tab" data-sort="streak">Longest Streak</button>
+      </div>
+
+      <div id="lbContent"></div>
+    </div>
+  </div>
+
   <!-- ═════════ TOPIC PREFERENCES ═════════ -->
   <div id="topicsScreen" class="screen">
     <div class="top-row">
@@ -290,32 +325,6 @@
           <input type="password" id="groqKeyInput" class="field" placeholder="gsk_..." autocomplete="off" />
           <button class="btn-mint small" id="saveGroqBtn">Save key</button>
           <p class="field-msg" id="groqSaveMsg"></p>
-        </div>
-      </div>
-
-      <div class="settings-group">
-        <div class="section-label">MODELS</div>
-        <div class="card settings-card">
-          <div class="s-label">Choose your models</div>
-          <div class="s-desc">If a model stops working, pick another here. Your data is not affected.</div>
-
-          <label class="s-sub">Speech-to-text model</label>
-          <select id="sttModelSelect" class="field"></select>
-          <input type="text" id="sttModelManual" class="field" placeholder="or type a model name" autocomplete="off" />
-
-          <label class="s-sub">Text model (topics, polish, feedback)</label>
-          <select id="llmModelSelect" class="field"></select>
-          <input type="text" id="llmModelManual" class="field" placeholder="or type a model name" autocomplete="off" />
-
-          <label class="s-sub">Text-to-speech model (listen to polish)</label>
-          <select id="ttsModelSelect" class="field"></select>
-          <input type="text" id="ttsModelManual" class="field" placeholder="or type a model name" autocomplete="off" />
-
-          <div class="row2">
-            <button class="btn-outline small" id="refreshModelsBtn">Refresh list</button>
-            <button class="btn-mint small" id="saveModelsBtn">Save models</button>
-          </div>
-          <p class="field-msg" id="modelsMsg"></p>
         </div>
       </div>
 
@@ -400,6 +409,23 @@
     </div>
   </div>
 
+  <!-- ═════════ DELETE EVERYTHING MODAL ═════════ -->
+  <div class="modal-backdrop hidden" id="deleteModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="nav-title">Delete everything?</h3>
+        <button class="icon-btn modal-close" id="deleteModalClose" aria-label="Close">✕</button>
+      </div>
+      <p class="s-desc">This permanently deletes all recordings, topics, words, and feedback. Enter your PIN to confirm.</p>
+      <input type="password" id="deletePinInput" class="field" maxlength="4" inputmode="numeric" placeholder="Enter 4-digit PIN" autocomplete="off" />
+      <p class="field-msg" id="deleteModalMsg"></p>
+      <div class="row2">
+        <button class="btn-outline small" id="deleteModalCancel" style="flex:1">Cancel</button>
+        <button class="btn-danger small" id="deleteConfirmBtn" style="flex:1.4">Delete all</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ═════════ SHARED: FLOATING PILL NAV (home, words & progress) ═════════ -->
   <nav class="pill-nav" id="bottomNav">
     <button class="pill-mic" id="newSessionBtn" aria-label="Start practice">
@@ -434,6 +460,7 @@
   <script src="js/results.js"></script>
   <script src="js/words.js"></script>
   <script src="js/progress.js"></script>
+  <script src="js/leaderboard.js"></script>
   <script src="js/backup.js"></script>
   <!-- Scripts get added here, chunk by chunk -->
 </body>

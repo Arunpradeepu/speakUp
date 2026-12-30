@@ -249,6 +249,7 @@ const Backup = (() => {
         topics += c.topics; audio += c.audio;
       }
       setMsg($('backupMsg'), `Restored ${topics} topics and ${audio} recordings from ${queuedFiles.length} file${queuedFiles.length > 1 ? 's' : ''}`);
+      if (typeof Leaderboard !== 'undefined') Leaderboard.sync(true).catch(() => {});
       closeRestoreModal();
       toast('Restore complete');
     } catch (err) {

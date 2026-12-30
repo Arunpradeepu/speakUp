@@ -243,6 +243,9 @@ $('themeToggleBtn').addEventListener('click', () => {
 });
 
 /* ═════════ TOPIC PREFERENCES ═════════ */
+$('homeLeaderboardBtn').addEventListener('click', () => {
+  if (typeof Leaderboard !== 'undefined') Leaderboard.open();
+});
 $('homeTopicsBtn').addEventListener('click', openTopics);
 $('topicsBack').addEventListener('click', goHome);
 
@@ -326,58 +329,13 @@ $('topicPrefChips').addEventListener('click', e => {
 $('homeSettingsBtn').addEventListener('click', openSettings);
 $('settingsBack').addEventListener('click', goHome);
 
-const MODEL_CACHE = 'vd_models';
-const cachedModels = () => {
-  try { return JSON.parse(localStorage.getItem(MODEL_CACHE)) || []; } catch (_) { return []; }
-};
-const isStt = id => /whisper/i.test(id);
-const isTts = id => /orpheus|tts|playai/i.test(id);
-const isLlm = id => !/whisper|guard|tts|orpheus|playai|embed/i.test(id);
-
-function fillSelect(sel, ids, current) {
-  const list = (!current || ids.includes(current)) ? ids : [current, ...ids];
-  sel.innerHTML = list.map(id =>
-    `<option value="${esc(id)}"${id === current ? ' selected' : ''}>${esc(id)}</option>`).join('');
-}
-function renderModelSelects() {
-  const ids = cachedModels();
-  fillSelect($('sttModelSelect'), ids.filter(isStt), Settings.sttModel);
-  fillSelect($('llmModelSelect'), ids.filter(isLlm), Settings.llmModel);
-  fillSelect($('ttsModelSelect'), ids.filter(isTts), Settings.ttsModel);
-  $('sttModelManual').value = '';
-  $('llmModelManual').value = '';
-  $('ttsModelManual').value = '';
-}
-
-async function refreshModels(silent) {
-  const m = $('modelsMsg');
-  if (!Settings.groqKey) { if (!silent) setMsg(m, 'Save your Groq key first', true); return; }
-  if (!silent) setMsg(m, 'Fetching models…');
-  try {
-    const r = await fetch('https://api.groq.com/openai/v1/models', {
-      headers: { Authorization: `Bearer ${Settings.groqKey}` },
-    });
-    if (!r.ok) throw new Error(`Groq ${r.status}`);
-    const d = await r.json();
-    const ids = (d.data || []).map(x => x.id).sort();
-    localStorage.setItem(MODEL_CACHE, JSON.stringify(ids));
-    renderModelSelects();
-    if (!silent) setMsg(m, `Found ${ids.length} models`);
-  } catch (err) {
-    if (!silent) setMsg(m, err.message || 'Could not fetch models', true);
-  }
-}
-
 function openSettings() {
   $('groqKeyInput').value = Settings.groqKey ? '••••••••' : '';
   setMsg($('groqSaveMsg'), '');
-  setMsg($('modelsMsg'), '');
   setMsg($('pinSaveMsg'), '');
   $('currentPinInput').value = '';
   $('newPinInput').value = '';
-  renderModelSelects();
   showScreen('settingsScreen');
-  if (Settings.groqKey && !cachedModels().length) refreshModels(true);
 }
 
 $('saveGroqBtn').addEventListener('click', () => {
@@ -388,25 +346,6 @@ $('saveGroqBtn').addEventListener('click', () => {
   Settings.groqKey = v;
   $('groqKeyInput').value = '••••••••';
   setMsg(m, 'Key saved');
-  refreshModels(true);
-});
-
-$('refreshModelsBtn').addEventListener('click', () => refreshModels(false));
-
-$('sttModelSelect').addEventListener('change', () => { $('sttModelManual').value = ''; });
-$('llmModelSelect').addEventListener('change', () => { $('llmModelManual').value = ''; });
-$('ttsModelSelect').addEventListener('change', () => { $('ttsModelManual').value = ''; });
-
-$('saveModelsBtn').addEventListener('click', () => {
-  const stt = $('sttModelManual').value.trim() || $('sttModelSelect').value;
-  const llm = $('llmModelManual').value.trim() || $('llmModelSelect').value;
-  const tts = $('ttsModelManual').value.trim() || $('ttsModelSelect').value;
-  if (!stt || !llm || !tts) return setMsg($('modelsMsg'), 'Pick or type all models', true);
-  Settings.sttModel = stt;
-  Settings.llmModel = llm;
-  Settings.ttsModel = tts;
-  renderModelSelects();
-  setMsg($('modelsMsg'), 'Models saved');
 });
 
 $('savePinBtn').addEventListener('click', () => {
@@ -424,11 +363,37 @@ $('savePinBtn').addEventListener('click', () => {
   setMsg(m, 'PIN updated');
 });
 
-$('deleteAllBtn').addEventListener('click', async () => {
-  if (!confirm('Delete ALL recordings, topics and feedback? This cannot be undone.')) return;
+function openDeleteModal() {
+  $('deletePinInput').value = '';
+  setMsg($('deleteModalMsg'), '');
+  $('deleteModal').classList.remove('hidden');
+  setTimeout(() => $('deletePinInput').focus(), 50);
+}
+function closeDeleteModal() { $('deleteModal').classList.add('hidden'); }
+
+async function confirmDeleteAll() {
+  const pin = $('deletePinInput').value.trim();
+  const m = $('deleteModalMsg');
+  if (Settings.pin && pin !== Settings.pin) {
+    $('deletePinInput').value = '';
+    $('deletePinInput').focus();
+    return setMsg(m, 'Incorrect PIN. Try again.', true);
+  }
   await DB.clearAll();
+  closeDeleteModal();
   toast('Everything deleted');
   goHome();
+}
+
+$('deleteAllBtn').addEventListener('click', openDeleteModal);
+$('deleteModalClose').addEventListener('click', closeDeleteModal);
+$('deleteModalCancel').addEventListener('click', closeDeleteModal);
+$('deleteModal').addEventListener('click', e => {
+  if (e.target === $('deleteModal')) closeDeleteModal();
+});
+$('deleteConfirmBtn').addEventListener('click', confirmDeleteAll);
+$('deletePinInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); confirmDeleteAll(); }
 });
 
 /* ═════════ START ═════════ */

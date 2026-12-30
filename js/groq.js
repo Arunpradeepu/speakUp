@@ -164,18 +164,28 @@ const Groq = (() => {
   }
 
   /* ── fun mode story starter ── */
+  const recentStories = [];
+
   async function generateStory() {
-    return await chat([
+    const avoid = recentStories.slice(-6).map(s => '- ' + s).join('\n') || '(none)';
+    const out = await chat([
       {
         role: 'system',
         content:
-          'Write the opening 20-30% of a fun, relatable short story (2-3 sentences, 30-45 words). ' +
-          'Use clear, everyday intermediate English (B1-B2 level) — natural and easy to follow, with no fancy, literary, or difficult vocabulary. ' +
-          'End at a simple, fun surprise or decision so the speaker can easily continue the story out loud. ' +
+          'Write the opening 20-30% of an engaging, realistic short story (2-3 sentences, 30-45 words). ' +
+          'Use clear, everyday intermediate English (B1-B2 level) — natural and easy to follow, with no fancy or difficult words. ' +
+          'Invent any fresh setting or situation (travel, work, neighborhood, mystery, technology, friendship, etc.) — never use pets, talking animals, cats, monkeys, coffee shops, or grocery-store clichés. ' +
+          'End right at a surprising decision, question, or turning point so the speaker can easily continue the story out loud. ' +
           'Return ONLY the story opening text, no title or quotes.',
       },
-      { role: 'user', content: 'Give me a fresh story opening.' },
-    ], { temperature: 0.9, max: 140 });
+      {
+        role: 'user',
+        content: `Recent openings to avoid repeating:\n${avoid}\n\nInvent one completely new and different story opening.`,
+      },
+    ], { temperature: 0.95, max: 140 });
+    recentStories.push(out);
+    if (recentStories.length > 10) recentStories.shift();
+    return out;
   }
 
   /* ── vocabulary ── */

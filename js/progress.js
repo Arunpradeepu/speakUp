@@ -99,20 +99,21 @@ const Progress = (() => {
     const todayKey = DB.dayKey();
 
     const monthKeys = new Set();
-    let activeDays = 0;
+    let activeDays = 0, elapsedDays = 0;
     const cells = DOW.map(d => `<div class="cal-dow">${d}</div>`);
     for (let i = 0; i < startPad; i++) cells.push('<div class="cal-day empty"></div>');
 
     for (let day = 1; day <= daysInMonth; day++) {
       const key = `${viewY}-${String(viewM + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const done = Boolean(byDay[key] && byDay[key].length);
+      if (key <= todayKey) elapsedDays++;
       if (done) { activeDays++; monthKeys.add(key); }
       const isToday = key === todayKey;
       cells.push(`<div class="cal-day${done ? ' done' : ''}${isToday ? ' today' : ''}">${done ? FLAME_WEEK_SVG : String(day).padStart(2, '0')}</div>`);
     }
 
     const monthLongest = calcLongest(monthKeys);
-    const noActivity = daysInMonth - activeDays;
+    const noActivity = Math.max(0, elapsedDays - activeDays);
 
     return `
       <div class="prog-card cal-card">

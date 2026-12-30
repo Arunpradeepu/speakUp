@@ -515,6 +515,7 @@ const Session = (() => {
         feedback: feedback || (prev && prev.feedback) || null,
       });
       if (typeof Backup !== 'undefined') { try { await Backup.auto(); } catch (e) { console.warn(e); } }
+      if (typeof Leaderboard !== 'undefined') { Leaderboard.sync(true).catch(() => {}); }
     } finally {
       setBusy(false);
       $('endBtn').textContent = 'End for today';
@@ -559,6 +560,31 @@ const Session = (() => {
     return html + esc(text.slice(pos));
   }
 
+  function renderFunFix(f, scrollToMark = false) {
+    const box = $('fFix');
+    if (!box) return;
+    const list = (f && f.mistakes) || [];
+    const m = list[S.funFix];
+    document.querySelectorAll('#funReview .mk-err').forEach(el =>
+      el.classList.toggle('active', +el.dataset.fi === S.funFix));
+    if (!m) { box.innerHTML = ''; return; }
+    if (scrollToMark) {
+      const target = document.querySelector(`#funReview .mk-err[data-fi="${S.funFix}"]`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    box.innerHTML = `<div class="fix-box">
+      <div class="fix-head">
+        <span class="fix-meta">${S.funFix + 1} of ${list.length}${m.type ? ` · ${esc(m.type)}` : ''}</span>
+        <div class="fix-nav">
+          ${list.length > 1 ? '<button type="button" class="fix-btn" data-ffix="prev" aria-label="Previous mistake">‹</button><button type="button" class="fix-btn" data-ffix="next" aria-label="Next mistake">›</button>' : ''}
+          <button type="button" class="fix-btn" data-ffix="close" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div><s>${esc(m.phrase)}</s> → <b>${esc(m.correction)}</b></div>
+      <div class="muted" style="margin-top:4px;line-height:1.5">${esc(m.reason)}</div>
+    </div>`;
+  }
+
   function renderFunReview() {
     const f = S.funData;
     const box = $('funReview');
@@ -581,7 +607,7 @@ const Session = (() => {
       }
       h += `<div class="muted label" style="margin:16px 0 8px">YOUR STORY (NOT SAVED)</div>
         <div class="transcript">${funMarkedHTML(f)}</div>
-        <div id="fFix"></div>
+        <div id="fFix" class="fix-sticky"></div>
         <div class="r-actions">
           <button class="btn-outline small" id="fPolishBtn">${f.polished ? 'Polish again' : 'AI Polish'}</button>
         </div>`;
@@ -591,14 +617,7 @@ const Session = (() => {
     }
     h += `<div class="r-msg" id="fMsg"></div></div>`;
     box.innerHTML = h;
-
-    const m = (f.mistakes || [])[S.funFix];
-    if ($('fFix')) {
-      $('fFix').innerHTML = m
-        ? `<div class="fix-box"><s>${esc(m.phrase)}</s> → <b>${esc(m.correction)}</b>
-           <div class="muted" style="margin-top:4px;line-height:1.5">${esc(m.reason)}</div></div>`
-        : '';
-    }
+    renderFunFix(f);
 
     const a = $('audioPlayer');
     if (S.funUrl) URL.revokeObjectURL(S.funUrl);
@@ -648,11 +667,20 @@ const Session = (() => {
   }
 
   $('funReview').addEventListener('click', async e => {
+    const fBtn = e.target.closest('[data-ffix]');
+    if (fBtn && S.funData) {
+      const len = (S.funData.mistakes && S.funData.mistakes.length) || 0;
+      const act = fBtn.dataset.ffix;
+      if (act === 'close') { S.funFix = -1; renderFunFix(S.funData); }
+      else if (act === 'prev' && len) { S.funFix = (S.funFix - 1 + len) % len; renderFunFix(S.funData, true); }
+      else if (act === 'next' && len) { S.funFix = (S.funFix + 1) % len; renderFunFix(S.funData, true); }
+      return;
+    }
     const mk = e.target.closest('[data-fi]');
     if (mk && S.funData) {
       const i = +mk.dataset.fi;
       S.funFix = S.funFix === i ? -1 : i;
-      renderFunReview();
+      renderFunFix(S.funData);
       return;
     }
     if (e.target.id === 'fPolishBtn' && S.funData && S.funData.transcript) {

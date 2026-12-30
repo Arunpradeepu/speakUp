@@ -128,7 +128,7 @@ const Results = (() => {
 
       h += `<div class="muted label" style="margin:16px 0 8px">MY TRANSCRIPT</div>
         <div class="transcript">${markedHTML(t)}</div>
-        <div id="rFix"></div>
+        <div id="rFix" class="fix-sticky"></div>
         <div class="legend muted"><span><span class="mk-err">&nbsp;&nbsp;</span> mistake</span>
         <span><span class="mk-fill">&nbsp;&nbsp;</span> filler</span>
         <span><span class="mk-vocab">&nbsp;&nbsp;</span> today's word</span></div>`;
@@ -159,14 +159,29 @@ const Results = (() => {
     return h + `<div class="r-msg" id="rMsg"></div></div>`;
   }
 
-  function renderFix(t) {
+  function renderFix(t, scrollToMark = false) {
     const box = $('rFix');
     if (!box) return;
-    const m = (t.mistakes || [])[R.fix];
-    box.innerHTML = m
-      ? `<div class="fix-box"><s>${esc(m.phrase)}</s> → <b>${esc(m.correction)}</b>
-         <div class="muted" style="margin-top:4px;line-height:1.5">${esc(m.reason)}</div></div>`
-      : '';
+    const list = (t && t.mistakes) || [];
+    const m = list[R.fix];
+    document.querySelectorAll('#resultsBody .mk-err').forEach(el =>
+      el.classList.toggle('active', +el.dataset.i === R.fix));
+    if (!m) { box.innerHTML = ''; return; }
+    if (scrollToMark) {
+      const target = document.querySelector(`#resultsBody .mk-err[data-i="${R.fix}"]`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    box.innerHTML = `<div class="fix-box">
+      <div class="fix-head">
+        <span class="fix-meta">${R.fix + 1} of ${list.length}${m.type ? ` · ${esc(m.type)}` : ''}</span>
+        <div class="fix-nav">
+          ${list.length > 1 ? '<button type="button" class="fix-btn" data-fix="prev" aria-label="Previous mistake">‹</button><button type="button" class="fix-btn" data-fix="next" aria-label="Next mistake">›</button>' : ''}
+          <button type="button" class="fix-btn" data-fix="close" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div><s>${esc(m.phrase)}</s> → <b>${esc(m.correction)}</b></div>
+      <div class="muted" style="margin-top:4px;line-height:1.5">${esc(m.reason)}</div>
+    </div>`;
   }
 
   /* ── audio ── */
@@ -410,6 +425,16 @@ const Results = (() => {
   }
 
   $('resultsBody').addEventListener('click', async e => {
+    const fBtn = e.target.closest('[data-fix]');
+    if (fBtn) {
+      const t = cur();
+      const len = (t && t.mistakes && t.mistakes.length) || 0;
+      const act = fBtn.dataset.fix;
+      if (act === 'close') { R.fix = -1; renderFix(t); }
+      else if (act === 'prev' && len) { R.fix = (R.fix - 1 + len) % len; renderFix(t, true); }
+      else if (act === 'next' && len) { R.fix = (R.fix + 1) % len; renderFix(t, true); }
+      return;
+    }
     const mk = e.target.closest('.mk-err');
     if (mk) {
       const i = +mk.dataset.i;

@@ -1,7 +1,7 @@
-const CACHE = 'speak-v2';
+const CACHE = 'speak-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.json',
   'js/db.js', 'js/settings.js', 'js/groq.js', 'js/ui.js', 'js/session.js',
-  'js/results.js', 'js/words.js', 'js/progress.js', 'js/backup.js'];
+  'js/results.js', 'js/words.js', 'js/progress.js', 'js/leaderboard.js', 'js/backup.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
