@@ -15,6 +15,24 @@
 </head>
 <body data-screen="lock">
 
+  <!-- ═════════ USERNAME ONBOARDING ═════════ -->
+  <div id="nameScreen" class="screen">
+    <div class="lock-content">
+      <div class="lock-brand">
+        <div class="lock-wordmark">SpeakUp</div>
+        <div class="lock-tagline">Your daily speaking practice</div>
+      </div>
+      <div class="name-box">
+        <p class="pin-label" style="margin-bottom:8px;text-align:center">Pick your avatar &amp; username</p>
+        <p class="s-desc" style="text-align:center;margin-bottom:14px">Shown on the leaderboard. Only your name, avatar, minutes, and streak are shared.</p>
+        <div class="avatar-grid" id="onboardAvatarGrid"></div>
+        <input type="text" id="onboardNameInput" class="field" maxlength="24" placeholder="Enter username…" autocomplete="off" style="margin-top:12px" />
+        <p class="field-msg" id="onboardNameMsg" style="text-align:center;margin-top:8px"></p>
+        <button class="btn-mint" id="onboardNameBtn" style="width:100%;margin-top:10px">Continue</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ═════════ LOCK ═════════ -->
   <div id="lockScreen" class="screen active">
     <div class="lock-content">
@@ -54,13 +72,6 @@
       <div class="hdr-actions">
         <button class="icon-btn" id="homeLeaderboardBtn" aria-label="Leaderboard">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-        </button>
-        <button class="icon-btn" id="themeToggleBtn" aria-label="Toggle theme">
-          <svg id="themeSunIc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-          <svg id="themeMoonIc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-        <button class="icon-btn" id="homeTopicsBtn" aria-label="Topic preferences">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
         </button>
         <button class="icon-btn" id="homeSettingsBtn" aria-label="Settings">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -240,20 +251,21 @@
 
   <!-- ═════════ LEADERBOARD ═════════ -->
   <div id="leaderboardScreen" class="screen">
-    <div class="top-row">
-      <button class="icon-btn" id="leaderboardBack" aria-label="Back">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
-      <h2 class="nav-title">Leaderboard</h2>
-      <button class="icon-btn" id="lbEditNameBtn" aria-label="Edit display name">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-      </button>
-    </div>
+    <div class="lb-stage">
+      <div class="lb-rays" aria-hidden="true"></div>
+      <div class="top-row" style="position:relative;z-index:2">
+        <button class="icon-btn" id="leaderboardBack" aria-label="Back">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <h2 class="nav-title">Leaderboard</h2>
+        <button class="icon-btn" id="lbEditNameBtn" aria-label="Edit profile">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        </button>
+      </div>
 
-    <div class="lb-body">
-      <div class="card settings-card hidden" id="lbNameCard">
-        <div class="s-label">Your leaderboard name</div>
-        <div class="s-desc">Only your name, total minutes, and longest streak are shared.</div>
+      <div class="card settings-card hidden" id="lbNameCard" style="margin:12px 20px 0;position:relative;z-index:3">
+        <div class="s-label">Your leaderboard profile</div>
+        <div class="avatar-grid" id="lbAvatarGrid"></div>
         <div class="pref-input-row">
           <input type="text" id="lbNameInput" class="field" maxlength="24" placeholder="Enter display name…" autocomplete="off" />
           <button class="btn-mint small" id="lbSaveNameBtn">Save</button>
@@ -261,12 +273,69 @@
         <p class="field-msg" id="lbNameMsg"></p>
       </div>
 
-      <div class="tabs" id="lbTabs" style="padding:0">
-        <button class="tab active" data-sort="minutes">Most Minutes</button>
-        <button class="tab" data-sort="streak">Longest Streak</button>
+      <div id="lbPodium" class="lb-podium-wrap"></div>
+    </div>
+
+    <div class="lb-sheet" id="lbSheet">
+      <div class="lb-sheet-handle"></div>
+      <div id="lbList" class="lb-list"></div>
+    </div>
+
+    <div id="lbFloatingMe"></div>
+  </div>
+
+  <!-- ═════════ PROFILE ═════════ -->
+  <div id="profileScreen" class="screen">
+    <div class="home-header">
+      <div>
+        <div class="muted">Account &amp; preferences</div>
+        <h1 class="h1">Profile</h1>
+      </div>
+    </div>
+
+    <div class="settings-body" style="padding-bottom:130px">
+      <div class="settings-group">
+        <div class="section-label">IDENTITY</div>
+        <div class="card settings-card">
+          <div class="s-label">Avatar &amp; username</div>
+          <div class="s-desc">Shown on Home and the Leaderboard.</div>
+          <div class="avatar-grid" id="profileAvatarGrid"></div>
+          <div class="pref-input-row">
+            <input type="text" id="profileNameInput" class="field" maxlength="24" placeholder="Enter username…" autocomplete="off" />
+            <button class="btn-mint small" id="profileSaveBtn">Save</button>
+          </div>
+          <p class="field-msg" id="profileSaveMsg"></p>
+        </div>
       </div>
 
-      <div id="lbContent"></div>
+      <div class="settings-group">
+        <div class="section-label">APPEARANCE</div>
+        <div class="card settings-card">
+          <div class="profile-row">
+            <div>
+              <div class="s-label">Theme</div>
+              <div class="s-desc" id="profileThemeDesc">Dark mode</div>
+            </div>
+            <div class="mode-toggle" id="profileThemeToggle">
+              <button type="button" class="mode-btn" data-theme="dark">Dark</button>
+              <button type="button" class="mode-btn" data-theme="light">Light</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="section-label">SPEAKING TOPICS</div>
+        <div class="card settings-card profile-link" id="profileTopicsBtn" style="cursor:pointer">
+          <div class="profile-row">
+            <div>
+              <div class="s-label">Topic preferences</div>
+              <div class="s-desc" id="profileTopicsDesc">Customize AI speaking prompts</div>
+            </div>
+            <span class="muted" style="font-size:18px">›</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -426,29 +495,56 @@
     </div>
   </div>
 
-  <!-- ═════════ SHARED: FLOATING PILL NAV (home, words & progress) ═════════ -->
+  <!-- ═════════ SHARED: CENTER MIC FAB + FLOATING PILL NAV ═════════ -->
+  <button class="fab" id="newSessionBtn" aria-label="Start practice">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>
+  </button>
   <nav class="pill-nav" id="bottomNav">
-    <button class="pill-mic" id="newSessionBtn" aria-label="Start practice">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>
-    </button>
-    <button class="nav-item active" data-go="home">
-      <span class="nav-ic">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-      </span>
-      <span class="nav-lbl">Home</span>
-    </button>
-    <button class="nav-item" data-go="words">
-      <span class="nav-ic">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-      </span>
-      <span class="nav-lbl">Words</span>
-    </button>
-    <button class="nav-item" data-go="progress">
-      <span class="nav-ic">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-      </span>
-      <span class="nav-lbl">Progress</span>
-    </button>
+    <svg class="pill-notch-bg" viewBox="0 0 444 68" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="pillFill" x1="0" y1="0" x2="0" y2="68" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#2A2542" stop-opacity="0.96"/>
+          <stop offset="100%" stop-color="#171426" stop-opacity="0.98"/>
+        </linearGradient>
+        <linearGradient id="pillStroke" x1="0" y1="0" x2="444" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#9D7CF4" stop-opacity="0.18"/>
+          <stop offset="32%" stop-color="#FF4A8D" stop-opacity="0.55"/>
+          <stop offset="50%" stop-color="#FF2674" stop-opacity="0.28"/>
+          <stop offset="68%" stop-color="#FF4A8D" stop-opacity="0.55"/>
+          <stop offset="100%" stop-color="#9D7CF4" stop-opacity="0.18"/>
+        </linearGradient>
+      </defs>
+      <path d="M35 2 H164 C178 2 182 48 222 48 C262 48 266 2 280 2 H409 A33 33 0 0 1 442 35 A33 33 0 0 1 409 66 H35 A33 33 0 0 1 2 35 A33 33 0 0 1 35 2 Z" fill="url(#pillFill)" stroke="url(#pillStroke)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="nav-side">
+      <button class="nav-item active" data-go="home" aria-label="Home">
+        <span class="nav-ic">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        </span>
+        <span class="nav-lbl">Home</span>
+      </button>
+      <button class="nav-item" data-go="words" aria-label="Words">
+        <span class="nav-ic">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </span>
+        <span class="nav-lbl">Words</span>
+      </button>
+    </div>
+    <span class="nav-gap"></span>
+    <div class="nav-side">
+      <button class="nav-item" data-go="progress" aria-label="Progress">
+        <span class="nav-ic">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
+        <span class="nav-lbl">Progress</span>
+      </button>
+      <button class="nav-item" data-go="profile" aria-label="Profile">
+        <span class="nav-ic nav-av">
+          <img id="navProfileImg" src="avatars/avatar_01.png" alt="Profile" />
+        </span>
+        <span class="nav-lbl">Profile</span>
+      </button>
+    </div>
   </nav>
 
   <audio id="audioPlayer" preload="metadata"></audio>

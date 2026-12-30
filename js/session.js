@@ -165,9 +165,9 @@ const Session = (() => {
 
       for (let ring = 0; ring < 5; ring++) {
         const grad = ctx.createLinearGradient(0, 0, size, size);
-        grad.addColorStop(0, `rgba(157, 124, 244, ${0.42 - ring * 0.06})`);
-        grad.addColorStop(0.5, `rgba(235, 118, 162, ${0.35 - ring * 0.05})`);
-        grad.addColorStop(1, `rgba(255, 128, 0, ${0.42 - ring * 0.06})`);
+        grad.addColorStop(0, `rgba(255, 115, 168, ${0.44 - ring * 0.06})`);
+        grad.addColorStop(0.5, `rgba(255, 59, 130, ${0.38 - ring * 0.05})`);
+        grad.addColorStop(1, `rgba(157, 124, 244, ${0.4 - ring * 0.06})`);
 
         ctx.beginPath();
         const pts = 90;

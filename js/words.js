@@ -4,6 +4,7 @@
 ═══════════════════════════════════════════ */
 const Words = (() => {
   const open = new Set();
+  const picked = new Map();
 
   const wordStr = w => typeof w === 'string' ? w : (w && w.word) || '';
   function wordRegex(w) {
@@ -48,6 +49,12 @@ const Words = (() => {
       const card = document.createElement('div');
       card.className = 'word-day';
       card.style.cursor = 'pointer';
+      const selIdx = picked.has(d.day) ? picked.get(d.day) : -1;
+      const selWord = selIdx >= 0 ? d.words[selIdx] : null;
+      const selStr = selWord ? wordStr(selWord) : '';
+      const selMean = selWord && typeof selWord === 'object' ? (selWord.meaning || '') : '';
+      const selEx = selWord && typeof selWord === 'object' ? (selWord.example || '') : '';
+
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div>
@@ -56,20 +63,26 @@ const Words = (() => {
           </div>
           <span class="muted">${shown ? 'Hide' : 'Tap to reveal'}</span>
         </div>
-        ${shown ? `<div class="word-chips">${d.words.map(w => {
+        ${shown ? `<div class="word-chips">${d.words.map((w, idx) => {
           const s = wordStr(w);
-          const m = typeof w === 'object' && w ? (w.meaning || '') : '';
           const re = wordRegex(s);
           const ok = re && re.test(text);
-          return `<span class="word-chip" title="${esc(m)}">${esc(s)}${ok ? ' <span class="mint">✓</span>' : ''}</span>`;
+          return `<span class="word-chip${idx === selIdx ? ' selected' : ''}" data-wday="${esc(d.day)}" data-widx="${idx}">${esc(s)}${ok ? ' <span class="mint">✓</span>' : ''}</span>`;
         }).join('')}</div>
-        ${d.words.some(w => typeof w === 'object' && w && w.meaning) ? `<div class="word-defs">${d.words.map(w => {
-          const s = wordStr(w);
-          const m = (w && w.meaning) || '';
-          const ex = (w && w.example) || '';
-          return m ? `<div class="word-def-row"><b>${esc(s)}</b>: ${esc(m)}${ex ? ` <span class="muted">— "${esc(ex)}"</span>` : ''}</div>` : '';
-        }).join('')}</div>` : ''}` : ''}`;
+        <div class="word-defs muted">${selWord
+          ? (selMean
+              ? `<div><b>${esc(selStr)}</b>: ${esc(selMean)}${selEx ? `<div style="margin-top:3px">"${esc(selEx)}"</div>` : ''}</div>`
+              : `<div><b>${esc(selStr)}</b>: No definition saved for this older word.</div>`)
+          : 'Tap a word to see its meaning &amp; example.'}</div>` : ''}`;
       card.addEventListener('click', e => {
+        const chip = e.target.closest('[data-widx]');
+        if (chip) {
+          e.stopPropagation();
+          const idx = +chip.dataset.widx;
+          picked.set(d.day, picked.get(d.day) === idx ? -1 : idx);
+          load();
+          return;
+        }
         if (e.target.closest('.word-defs')) return;
         open.has(d.day) ? open.delete(d.day) : open.add(d.day);
         load();

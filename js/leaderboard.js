@@ -1,18 +1,38 @@
 'use strict';
 /* ═══════════════════════════════════════════
    LEADERBOARD — Supabase (REST + Anonymous Auth)
-   Stores only: user_id, name, total_minutes, longest_streak
+   Stores: user_id, name, avatar, total_minutes, longest_streak
+   Ranked by total_minutes DESC
 ═══════════════════════════════════════════ */
 const Leaderboard = (() => {
   const SB_URL = 'https://smunimpmfpazxmhghgjg.supabase.co';
   const SB_KEY = 'sb_publishable_IF0ar8XhvmMKJILljQiwLg_VkEVMaZY';
   const AUTH_KEY = 'vd_sb_auth';
+  const AVATARS = Array.from({ length: 10 }, (_, i) =>
+    `avatars/avatar_${String(i + 1).padStart(2, '0')}.png`);
 
-  let sortBy = 'minutes'; // 'minutes' | 'streak'
+  let editAvatar = Settings.lbAvatar;
 
   const isConfigured = () =>
     SB_URL.startsWith('https://') && !SB_URL.includes('YOUR_SUPABASE') &&
     SB_KEY.length > 20 && !SB_KEY.includes('YOUR_SUPABASE');
+
+  function renderAvatarGrid(container, current, onPick) {
+    if (!container) return;
+    let active = AVATARS.includes(current) ? current : AVATARS[0];
+    container.innerHTML = AVATARS.map(av =>
+      `<button type="button" class="avatar-opt${av === active ? ' active' : ''}" data-av="${av}">
+        <img src="${av}" alt="Avatar" loading="lazy" />
+      </button>`).join('');
+    container.onclick = e => {
+      const b = e.target.closest('.avatar-opt');
+      if (!b) return;
+      active = b.dataset.av;
+      container.querySelectorAll('.avatar-opt').forEach(x =>
+        x.classList.toggle('active', x === b));
+      if (onPick) onPick(active);
+    };
+  }
 
   function readAuth() {
     try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || null; } catch (_) { return null; }
@@ -107,6 +127,7 @@ const Leaderboard = (() => {
         body: JSON.stringify({
           user_id: auth.user_id,
           name: Settings.lbName.slice(0, 24),
+          avatar: Settings.lbAvatar,
           total_minutes: totalMinutes,
           longest_streak: longestStreak,
           updated_at: new Date().toISOString(),
@@ -120,79 +141,121 @@ const Leaderboard = (() => {
     }
   }
 
-  function rankLabel(i) {
-    if (i === 0) return '🥇';
-    if (i === 1) return '🥈';
-    if (i === 2) return '🥉';
-    return `#${i + 1}`;
+  const CROWN_SVG = `<svg class="pod-crown" width="32" height="26" viewBox="0 0 36 28" fill="none">
+    <defs><linearGradient id="crG" x1="0" y1="0" x2="36" y2="28" gradientUnits="userSpaceOnUse"><stop stop-color="#FF8CB7"/><stop offset="1" stop-color="#FF2E78"/></linearGradient></defs>
+    <path d="M5 21L3.5 9.5l7.5 5L18 6l7 8.5 7.5-5L31 21a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="url(#crG)"/>
+    <circle cx="3.5" cy="8.5" r="2.2" fill="#FF98BE"/>
+    <circle cx="18" cy="4.5" r="2.5" fill="#FF98BE"/>
+    <circle cx="32.5" cy="8.5" r="2.2" fill="#FF98BE"/>
+  </svg>`;
+
+  const UP_ARROW = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
+  const P1_ARROWS = [
+    ['18%', '2.2s', '0s'], ['36%', '2.6s', '-1.1s'], ['52%', '2.1s', '-0.5s'],
+    ['68%', '2.5s', '-1.7s'], ['84%', '2.3s', '-0.9s'],
+  ].map(([x, d, dl]) => `<span class="pod-arrow" style="--x:${x};--d:${d};--dl:${dl}">${UP_ARROW}</span>`).join('');
+
+  function ordinal(n) {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  function podHTML(r, rank) {
+    const barInner = rank === 1
+      ? `<div class="pod-arrows">${P1_ARROWS}</div><span class="pod-num">${rank}</span>`
+      : `<span class="pod-num">${rank}</span>`;
+    if (!r) {
+      return `<div class="pod-col p${rank}">
+        <div class="pod-3d"><div class="pod-top"></div><div class="pod-bar">${barInner}</div></div>
+      </div>`;
+    }
+    const av = esc(r.avatar || 'avatars/avatar_01.png');
+    return `<div class="pod-col p${rank}">
+      <div class="pod-av-wrap">
+        ${rank === 1 ? CROWN_SVG : ''}
+        <div class="pod-av"><img src="${av}" alt="${esc(r.name)}" /></div>
+      </div>
+      <div class="pod-name">@${esc(r.name)}</div>
+      <div class="pod-score">${r.total_minutes}m</div>
+      <div class="pod-3d"><div class="pod-top"></div><div class="pod-bar">${barInner}</div></div>
+    </div>`;
   }
 
   async function load() {
-    const box = $('lbContent');
+    const podium = $('lbPodium');
+    const list = $('lbList');
+    const floatMe = $('lbFloatingMe');
     const nameCard = $('lbNameCard');
     nameCard.classList.toggle('hidden', Boolean(Settings.lbName));
     $('lbNameInput').value = Settings.lbName || '';
+    editAvatar = Settings.lbAvatar;
+    renderAvatarGrid($('lbAvatarGrid'), editAvatar, av => { editAvatar = av; });
     setMsg($('lbNameMsg'), '');
+    floatMe.innerHTML = '';
 
-    if (!isConfigured()) {
-      box.innerHTML = `<div class="card settings-card">
-        <div class="s-label">Supabase setup needed</div>
-        <div class="s-desc">Add your Supabase Project URL and Anon Key in <code>js/leaderboard.js</code> to enable the live leaderboard.</div>
-      </div>`;
-      return;
-    }
     if (!navigator.onLine) {
-      box.innerHTML = '<div class="empty">You are offline. Connect to the internet to view the leaderboard.</div>';
+      podium.innerHTML = '';
+      list.innerHTML = '<div class="empty">You are offline. Connect to the internet to view the leaderboard.</div>';
       return;
     }
 
-    box.innerHTML = '<div class="empty">Loading leaderboard…</div>';
+    podium.innerHTML = '';
+    list.innerHTML = '<div class="empty">Loading leaderboard…</div>';
     try {
       if (Settings.lbName) await sync(false);
       const auth = readAuth();
       const myId = auth && auth.user_id;
-      const order = sortBy === 'streak'
-        ? 'longest_streak.desc,total_minutes.desc'
-        : 'total_minutes.desc,longest_streak.desc';
 
       const rows = await sbFetch(
-        `/rest/v1/leaderboard?select=user_id,name,total_minutes,longest_streak&order=${order}&limit=50`
+        '/rest/v1/leaderboard?select=user_id,name,avatar,total_minutes,longest_streak&order=total_minutes.desc,longest_streak.desc&limit=50'
       );
-      const { totalMinutes, longestStreak } = await localStats();
-
-      let h = '';
-      if (Settings.lbName) {
-        const myIdx = rows.findIndex(r => r.user_id === myId);
-        h += `<div class="lb-me">
-          <div>
-            <div class="muted" style="font-size:11px;font-weight:700">YOUR RANK</div>
-            <div style="font-weight:800;font-size:18px;margin-top:2px">${myIdx >= 0 ? rankLabel(myIdx) : 'Top 50+'} · ${esc(Settings.lbName)}</div>
-          </div>
-          <div class="lb-metrics">
-            <b>${totalMinutes} min${totalMinutes === 1 ? '' : 's'}</b>
-            <span class="muted">${longestStreak} day streak</span>
-          </div>
-        </div>`;
-      }
 
       if (!rows.length) {
-        h += '<div class="empty">No entries yet. Set your name above to be first!</div>';
-      } else {
-        h += `<div class="lb-list">${rows.map((r, i) => {
-          const isMe = myId && r.user_id === myId;
-          return `<div class="lb-row${isMe ? ' me' : ''}">
-            <div class="lb-rank">${rankLabel(i)}</div>
-            <div class="lb-name">${esc(r.name)}${isMe ? ' <span class="mint">(You)</span>' : ''}</div>
-            <div class="lb-metrics">
-              <b>${r.total_minutes} min${r.total_minutes === 1 ? '' : 's'}</b>
-              <span class="muted">${r.longest_streak}d streak</span>
-            </div>
-          </div>`;
-        }).join('')}</div>`;
+        podium.innerHTML = '';
+        list.innerHTML = '<div class="empty">No entries yet. Set your name above to be first!</div>';
+        return;
       }
-      box.innerHTML = h;
+
+      podium.innerHTML = `<div class="lb-podium">
+        ${podHTML(rows[1], 2)}
+        ${podHTML(rows[0], 1)}
+        ${podHTML(rows[2], 3)}
+      </div>`;
+
+      const rest = rows.slice(3);
+      list.innerHTML = rest.length
+        ? rest.map((r, i) => {
+            const rank = i + 4;
+            const isMe = myId && r.user_id === myId;
+            const av = esc(r.avatar || 'avatars/avatar_01.png');
+            return `<div class="lb-row${isMe ? ' me' : ''}"${isMe ? ' id="lbMyRow"' : ''}>
+              <div class="lb-rank">${rank}</div>
+              <img class="lb-av-sm" src="${av}" alt="${esc(r.name)}" />
+              <div class="lb-info">
+                <div class="lb-name">@${esc(r.name)}${isMe ? ' <span class="mint">(You)</span>' : ''}</div>
+                <div class="lb-sub">${r.longest_streak}d longest streak</div>
+              </div>
+              <div class="lb-pts">${r.total_minutes}m</div>
+            </div>`;
+          }).join('')
+        : '<div class="empty" style="padding:28px 16px">More speakers will appear here as they join!</div>';
+
+      const myIdx = rows.findIndex(r => r.user_id === myId);
+      if (myIdx >= 0) {
+        const me = rows[myIdx];
+        floatMe.innerHTML = `<button type="button" class="lb-me-pill" id="lbMePill">
+          <img src="${esc(me.avatar || Settings.lbAvatar)}" alt="You" />
+          <span>You · ${ordinal(myIdx + 1)}</span>
+        </button>`;
+        $('lbMePill').onclick = () => {
+          const el = $('lbMyRow');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          else window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+      }
     } catch (err) {
-      box.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+      podium.innerHTML = '';
+      list.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
     }
   }
 
@@ -207,32 +270,81 @@ const Leaderboard = (() => {
     card.classList.toggle('hidden');
     if (!card.classList.contains('hidden')) {
       $('lbNameInput').value = Settings.lbName || '';
+      editAvatar = Settings.lbAvatar;
+      renderAvatarGrid($('lbAvatarGrid'), editAvatar, av => { editAvatar = av; });
       setMsg($('lbNameMsg'), '');
       $('lbNameInput').focus();
     }
   });
 
-  async function saveName() {
-    const val = $('lbNameInput').value.trim().replace(/\s+/g, ' ');
-    const m = $('lbNameMsg');
-    if (val.length < 2) return setMsg(m, 'Enter at least 2 characters', true);
+  async function claimName(raw, avatar) {
+    const val = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (val.length < 2) throw new Error('Username must be at least 2 characters');
+    if (val.length > 24) throw new Error('Username must be 24 characters or fewer');
+    const av = avatar || Settings.lbAvatar || 'avatars/avatar_01.png';
+
+    if (!isConfigured() || !navigator.onLine) {
+      Settings.lbName = val;
+      Settings.lbAvatar = av;
+      return val;
+    }
+
+    const auth = await ensureAuth();
+    const q = encodeURIComponent(val.replace(/[%_\\]/g, '\\$&'));
+    const existing = await sbFetch(`/rest/v1/leaderboard?select=user_id,name&name=ilike.${q}`);
+    const taken = (existing || []).some(
+      r => r.name.toLowerCase() === val.toLowerCase() && r.user_id !== auth.user_id
+    );
+    if (taken) throw new Error('That username is already taken. Try another.');
+
+    const { totalMinutes, longestStreak } = await localStats();
+    try {
+      await sbFetch('/rest/v1/leaderboard?on_conflict=user_id', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${auth.access_token}`,
+          Prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({
+          user_id: auth.user_id,
+          name: val,
+          avatar: av,
+          total_minutes: totalMinutes,
+          longest_streak: longestStreak,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+    } catch (err) {
+      if (/409|23505|unique|duplicate/i.test(err.message)) {
+        throw new Error('That username is already taken. Try another.');
+      }
+      throw err;
+    }
     Settings.lbName = val;
-    $('lbNameCard').classList.add('hidden');
-    toast('Display name saved');
-    load();
+    Settings.lbAvatar = av;
+    return val;
+  }
+
+  async function saveName() {
+    const btn = $('lbSaveNameBtn');
+    const m = $('lbNameMsg');
+    btn.disabled = true;
+    setMsg(m, 'Saving profile…');
+    try {
+      await claimName($('lbNameInput').value, editAvatar);
+      $('lbNameCard').classList.add('hidden');
+      toast('Profile updated');
+      load();
+    } catch (err) {
+      setMsg(m, err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
   }
   $('lbSaveNameBtn').addEventListener('click', saveName);
   $('lbNameInput').addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); saveName(); }
   });
-  $('lbTabs').addEventListener('click', e => {
-    const b = e.target.closest('.tab');
-    if (!b) return;
-    sortBy = b.dataset.sort;
-    document.querySelectorAll('#lbTabs .tab').forEach(t =>
-      t.classList.toggle('active', t === b));
-    load();
-  });
 
-  return { open, sync };
+  return { open, sync, claimName, renderAvatarGrid };
 })();

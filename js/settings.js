@@ -48,12 +48,15 @@ const Settings = (() => {
     get lbName()        { return read('vd_lb_name'); },
     set lbName(v)       { write('vd_lb_name', v); },
 
+    get lbAvatar()      { return read('vd_lb_avatar', 'avatars/avatar_01.png'); },
+    set lbAvatar(v)     { write('vd_lb_avatar', v); },
+
     /* used by backup (chunk 8). The API key is never exported. */
     exportable() {
       return {
         pin: this.pin, sttModel: this.sttModel, llmModel: this.llmModel,
         ttsModel: this.ttsModel, topicPrefs: this.topicPrefs, customTopics: this.customTopics,
-        theme: this.theme, streakGoal: this.streakGoal, lbName: this.lbName,
+        theme: this.theme, streakGoal: this.streakGoal, lbName: this.lbName, lbAvatar: this.lbAvatar,
       };
     },
     importFrom(o) {
@@ -64,6 +67,7 @@ const Settings = (() => {
       if (o.theme)      this.theme = o.theme;
       if (o.streakGoal) this.streakGoal = o.streakGoal;
       if (o.lbName)     this.lbName = o.lbName;
+      if (o.lbAvatar)   this.lbAvatar = o.lbAvatar;
     },
   };
 })();

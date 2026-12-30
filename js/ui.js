@@ -154,8 +154,9 @@ function calcStreak(days) {
 }
 
 async function loadHome() {
-  $('homeDate').textContent = new Date().toLocaleDateString('en-IN',
-    { weekday: 'long', day: 'numeric', month: 'long' });
+  $('homeDate').textContent = Settings.lbName ? `Hi ${Settings.lbName}` : 'Welcome';
+  const av = $('navProfileImg');
+  if (av) av.src = Settings.lbAvatar || 'avatars/avatar_01.png';
 
   const topics = (await DB.allTopics()).filter(t => !t.skipped && (t.duration > 0 || t.transcript));
   const byDay = {};
@@ -220,34 +221,73 @@ document.querySelectorAll('.nav-item').forEach(b =>
     } else if (go === 'progress') {
       showScreen('progressScreen');
       if (typeof Progress !== 'undefined') Progress.load();
+    } else if (go === 'profile') {
+      openProfile();
     }
   }));
 
-/* ═════════ THEME TOGGLE ═════════ */
+/* ═════════ THEME & PROFILE ═════════ */
 function applyTheme(t) {
   const light = t === 'light';
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  const sun = $('themeSunIc'), moon = $('themeMoonIc');
-  if (sun && moon) {
-    sun.style.display = light ? 'none' : '';
-    moon.style.display = light ? '' : 'none';
-  }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = light ? '#FAF7F5' : '#131020';
+  document.querySelectorAll('#profileThemeToggle .mode-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.theme === (light ? 'light' : 'dark')));
+  const desc = $('profileThemeDesc');
+  if (desc) desc.textContent = light ? 'Light mode' : 'Dark mode';
 }
 applyTheme(Settings.theme);
-$('themeToggleBtn').addEventListener('click', () => {
-  const next = Settings.theme === 'light' ? 'dark' : 'light';
-  Settings.theme = next;
-  applyTheme(next);
+
+let profileAvatar = Settings.lbAvatar;
+function openProfile() {
+  profileAvatar = Settings.lbAvatar;
+  $('profileNameInput').value = Settings.lbName || '';
+  setMsg($('profileSaveMsg'), '');
+  const count = Settings.topicPrefs.length;
+  $('profileTopicsDesc').textContent = `${count} active topic${count === 1 ? '' : 's'}`;
+  if (typeof Leaderboard !== 'undefined' && Leaderboard.renderAvatarGrid) {
+    Leaderboard.renderAvatarGrid($('profileAvatarGrid'), profileAvatar, av => { profileAvatar = av; });
+  }
+  applyTheme(Settings.theme);
+  showScreen('profileScreen');
+}
+
+$('profileTopicsBtn').addEventListener('click', openTopics);
+$('profileThemeToggle').addEventListener('click', e => {
+  const b = e.target.closest('.mode-btn');
+  if (!b) return;
+  Settings.theme = b.dataset.theme;
+  applyTheme(b.dataset.theme);
+});
+
+async function saveProfile() {
+  const btn = $('profileSaveBtn');
+  const m = $('profileSaveMsg');
+  btn.disabled = true;
+  setMsg(m, 'Saving profile…');
+  try {
+    await Leaderboard.claimName($('profileNameInput').value, profileAvatar);
+    const av = $('navProfileImg');
+    if (av) av.src = Settings.lbAvatar;
+    setMsg(m, 'Profile updated');
+    toast('Profile saved');
+  } catch (err) {
+    setMsg(m, err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('profileSaveBtn').addEventListener('click', saveProfile);
+$('profileNameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); saveProfile(); }
 });
 
 /* ═════════ TOPIC PREFERENCES ═════════ */
 $('homeLeaderboardBtn').addEventListener('click', () => {
   if (typeof Leaderboard !== 'undefined') Leaderboard.open();
 });
-$('homeTopicsBtn').addEventListener('click', openTopics);
-$('topicsBack').addEventListener('click', goHome);
+$('topicsBack').addEventListener('click', openProfile);
 
 function renderTopicPrefs() {
   const selected = new Set(Settings.topicPrefs);
@@ -396,11 +436,48 @@ $('deletePinInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); confirmDeleteAll(); }
 });
 
+/* ═════════ USERNAME ONBOARDING ═════════ */
+let selectedOnboardAvatar = Settings.lbAvatar;
+if (typeof Leaderboard !== 'undefined' && Leaderboard.renderAvatarGrid) {
+  Leaderboard.renderAvatarGrid($('onboardAvatarGrid'), selectedOnboardAvatar, av => {
+    selectedOnboardAvatar = av;
+  });
+}
+
+async function submitOnboardName() {
+  const btn = $('onboardNameBtn');
+  const m = $('onboardNameMsg');
+  btn.disabled = true;
+  setMsg(m, 'Checking availability…');
+  try {
+    await Leaderboard.claimName($('onboardNameInput').value, selectedOnboardAvatar);
+    initLock();
+    showScreen('lockScreen');
+  } catch (err) {
+    setMsg(m, err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('onboardNameBtn').addEventListener('click', submitOnboardName);
+$('onboardNameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); submitOnboardName(); }
+});
+
 /* ═════════ START ═════════ */
 (async () => {
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) {}
   await DB.open();
-  initLock();
+  if (!Settings.lbName) {
+    $('onboardNameInput').value = '';
+    setMsg($('onboardNameMsg'), '');
+    showScreen('nameScreen');
+  } else {
+    const av = $('navProfileImg');
+    if (av) av.src = Settings.lbAvatar || 'avatars/avatar_01.png';
+    initLock();
+    showScreen('lockScreen');
+  }
 })();
 
 //showScreen
