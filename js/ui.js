@@ -437,6 +437,35 @@ $('deletePinInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); confirmDeleteAll(); }
 });
 
+/* ═════════ GROQ KEY MODAL ═════════ */
+function openKeyModal(desc) {
+  $('keyModalInput').value = '';
+  setMsg($('keyModalMsg'), '');
+  if (desc) $('keyModalDesc').textContent = desc;
+  else $('keyModalDesc').textContent = `You've used your ${Settings.trialLimit} free trial topics. Add your own free Groq API key (at console.groq.com) to unlock unlimited topics, day feedback, AI polish, and TTS.`;
+  $('keyModal').classList.remove('hidden');
+  setTimeout(() => $('keyModalInput').focus(), 50);
+}
+function closeKeyModal() { $('keyModal').classList.add('hidden'); }
+function saveKeyModal() {
+  const v = $('keyModalInput').value.trim();
+  const m = $('keyModalMsg');
+  if (!v) return setMsg(m, 'Enter a valid key', true);
+  if (!v.startsWith('gsk_')) return setMsg(m, 'Key should start with gsk_', true);
+  Settings.groqKey = v;
+  closeKeyModal();
+  toast('Groq API key saved');
+}
+$('keyModalClose').addEventListener('click', closeKeyModal);
+$('keyModalCancel').addEventListener('click', closeKeyModal);
+$('keyModal').addEventListener('click', e => {
+  if (e.target === $('keyModal')) closeKeyModal();
+});
+$('keyModalSaveBtn').addEventListener('click', saveKeyModal);
+$('keyModalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); saveKeyModal(); }
+});
+
 /* ═════════ USERNAME ONBOARDING ═════════ */
 let selectedOnboardAvatar = Settings.lbAvatar;
 if (typeof Leaderboard !== 'undefined' && Leaderboard.renderAvatarGrid) {

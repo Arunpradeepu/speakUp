@@ -7,8 +7,18 @@ const Groq = (() => {
   const BASE = 'https://api.groq.com/openai/v1';
 
   /* ── low level ── */
-  function needKey() {
-    if (!Settings.groqKey) throw new Error('Add your Groq API key in Settings');
+  function needKey(allowTrial = false, inclusive = false) {
+    if (Settings.groqKey) return false; // false = use user's own key
+    const ok = inclusive
+      ? Settings.trialUsed <= Settings.trialLimit
+      : Settings.trialUsed < Settings.trialLimit;
+    if (allowTrial && ok) return true; // true = use /api/groq trial proxy
+    const msg = Settings.trialUsed >= Settings.trialLimit
+      ? `You've used all ${Settings.trialLimit} free trial topics. Add your free Groq API key (at console.groq.com) to continue.`
+      : 'Add your free Groq API key (at console.groq.com) to unlock feedback, polish, and TTS.';
+    const err = new Error(msg);
+    err.needKey = true;
+    throw err;
   }
   function mimeToExt(m) {
     if (!m) return 'webm';
@@ -16,7 +26,7 @@ const Groq = (() => {
     if (m.includes('ogg')) return 'ogg';
     return 'webm';
   }
-  async function post(path, init, ms = 60000, extSignal = null) {
+  async function post(path, init, ms = 60000, extSignal = null, useTrial = false) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), ms);
     const onAbort = () => ctrl.abort();
@@ -24,8 +34,15 @@ const Groq = (() => {
       if (extSignal.aborted) ctrl.abort();
       else extSignal.addEventListener('abort', onAbort, { once: true });
     }
+    const url = useTrial ? `/api/groq?path=${encodeURIComponent(path)}` : (BASE + path);
+    const reqInit = { ...init, signal: ctrl.signal };
+    if (useTrial && reqInit.headers) {
+      const h = { ...reqInit.headers };
+      delete h.Authorization;
+      reqInit.headers = h;
+    }
     try {
-      return await fetch(BASE + path, { ...init, signal: ctrl.signal });
+      return await fetch(url, reqInit);
     } catch (err) {
       if (extSignal && extSignal.aborted) throw err;
       if (err.name === 'AbortError') throw new Error('Request timed out');
@@ -55,8 +72,8 @@ const Groq = (() => {
   }
 
   /* ── chat ── */
-  async function chat(messages, { json = false, temperature = 0.7, max = 1500 } = {}) {
-    needKey();
+  async function chat(messages, { json = false, temperature = 0.7, max = 1500, trial = false, trialInclusive = false } = {}) {
+    const useTrial = needKey(trial, trialInclusive);
     const model = Settings.llmModel;
     const body = { model, messages, temperature, max_tokens: max };
     const noJson = new Set(JSON.parse(localStorage.getItem('vd_nojson') || '[]'));
@@ -65,7 +82,7 @@ const Groq = (() => {
       method: 'POST',
       headers: { Authorization: `Bearer ${Settings.groqKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }, 60000, null, useTrial);
     let r = await send();
     if (!r.ok && json && r.status === 400 && body.response_format) {   // some models lack JSON mode
       delete body.response_format;
@@ -85,7 +102,7 @@ const Groq = (() => {
 
   /* ── transcription ── */
   async function transcribe(blob, mimeType) {
-    needKey();
+    const useTrial = needKey(true, true);
     const model = Settings.sttModel;
     const build = fmt => {
       const fd = new FormData();
@@ -98,8 +115,8 @@ const Groq = (() => {
       fd.append('prompt', 'Umm, so, uh, like, you know, actually, I mean, well, uh... okay.');
       return { method: 'POST', headers: { Authorization: `Bearer ${Settings.groqKey}` }, body: fd };
     };
-    let r = await post('/audio/transcriptions', build('verbose_json'), 90000);
-    if (!r.ok && r.status === 400) r = await post('/audio/transcriptions', build('json'), 90000);
+    let r = await post('/audio/transcriptions', build('verbose_json'), 90000, null, useTrial);
+    if (!r.ok && r.status === 400) r = await post('/audio/transcriptions', build('json'), 90000, null, useTrial);
     if (!r.ok) throw new Error(await failMsg(r, model));
     const d = await r.json();
     return { text: (d.text || '').trim(), segments: d.segments || [] };
@@ -150,14 +167,17 @@ const Groq = (() => {
           role: 'user',
           content: `Recent domains: ${recentDomains.join(', ') || 'none'}\n\nPrevious topics:\n${history}\n${hint}\nGive one new topic.`,
         },
-      ], { json: true, temperature: 1, max: 200 });
+      ], { json: true, temperature: 1, max: 200, trial: true });
 
     const rawMatch = (res._raw || '').match(/"topic"\s*:\s*"([\s\S]*?)"\s*(?:,|\})/);
     const rawTopic = rawMatch ? rawMatch[1] : (res._raw || '');
     const text = String(res.topic || rawTopic.replace(/\s+/g, ' ')
         .replace(/^["'\s]*(topic\s*:)?\s*/i, '').replace(/["'\s{}]+$/, '')).trim();
 
-      if (text && !tooSimilar(text, used)) return { text, domain: String(res.domain || '').toLowerCase() };
+      if (text && !tooSimilar(text, used)) {
+        if (!Settings.groqKey) Settings.trialUsed = Settings.trialUsed + 1;
+        return { text, domain: String(res.domain || '').toLowerCase() };
+      }
       hint = `\nYour last attempt ("${text}") was too close to an old topic. Choose a completely different idea.`;
     }
     throw new Error('Could not find a fresh topic. Try again');
@@ -323,7 +343,7 @@ const Groq = (() => {
           'Reply with JSON only: {"mistakes":[{"phrase":"","correction":"","reason":"","type":""}],"repeated_words":[]}',
       },
       { role: 'user', content: `Topic: ${topic}\n\nTranscript:\n${transcript}` },
-    ], { json: true, temperature: 0.2, max: 1800 });
+    ], { json: true, temperature: 0.2, max: 1800, trial: true, trialInclusive: true });
 
     if (res._raw !== undefined) throw new Error('The AI reply was not readable. Try another text model in Settings');
 

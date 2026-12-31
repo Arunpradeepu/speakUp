@@ -8,6 +8,7 @@ const Settings = (() => {
   const DEFAULT_STT = 'whisper-large-v3-turbo';
   const DEFAULT_LLM = 'qwen/qwen3.8-27b';
   const DEFAULT_TTS = 'canopylabs/orpheus-v1-english';
+  const TRIAL_LIMIT = 5;
   const DEFAULT_TOPICS = [
     'everyday life', 'psychology', 'technology', 'business', 'society',
     'human behaviour', 'decision-making', 'creativity', 'health and habits', 'money',
@@ -50,6 +51,10 @@ const Settings = (() => {
 
     get lbAvatar()      { return read('vd_lb_avatar', 'avatars/avatar_01.png'); },
     set lbAvatar(v)     { write('vd_lb_avatar', v); },
+
+    get trialLimit()    { return TRIAL_LIMIT; },
+    get trialUsed()     { return parseInt(read('vd_trial_used', '0'), 10) || 0; },
+    set trialUsed(v)    { write('vd_trial_used', String(Math.max(0, parseInt(v, 10) || 0))); },
 
     /* used by backup (chunk 8). The API key is never exported. */
     exportable() {

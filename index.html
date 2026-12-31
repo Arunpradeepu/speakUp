@@ -494,6 +494,23 @@
     </div>
   </div>
 
+  <!-- ═════════ GROQ KEY MODAL (after 5 free trials or for full features) ═════════ -->
+  <div class="modal-backdrop hidden" id="keyModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="nav-title">Add your Groq API key</h3>
+        <button class="icon-btn modal-close" id="keyModalClose" aria-label="Close">✕</button>
+      </div>
+      <p class="s-desc" id="keyModalDesc">You've used your 5 free trial topics. Add your own free Groq API key (at console.groq.com) to unlock unlimited topics, day feedback, AI polish, and TTS.</p>
+      <input type="password" id="keyModalInput" class="field" placeholder="gsk_..." autocomplete="off" />
+      <p class="field-msg" id="keyModalMsg"></p>
+      <div class="row2">
+        <button class="btn-outline small" id="keyModalCancel" style="flex:1">Later</button>
+        <button class="btn-mint small" id="keyModalSaveBtn" style="flex:1.4">Save key</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ═════════ SHARED: CENTER MIC FAB + FLOATING PILL NAV ═════════ -->
   <button class="fab" id="newSessionBtn" aria-label="Start practice">
     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>

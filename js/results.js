@@ -399,7 +399,8 @@ const Results = (() => {
       if (runId !== TTS.runId || err.name === 'AbortError') return;
       stopTTS();
       if ($('ttsStatus')) $('ttsStatus').textContent = err.message;
-      toast(err.message);
+      if (err.needKey && typeof openKeyModal === 'function') openKeyModal(err.message);
+      else toast(err.message);
     }
   }
 
@@ -456,7 +457,10 @@ const Results = (() => {
       else if (act === 'analyze') await analyzeFull(t);
       else if (act === 'polish') { stopTTS(); t.polished = await Groq.polish(t.transcript); await DB.put('topics', t); }
       else if (act === 'fb') await makeFeedback();
-    } catch (ex) { err = ex.message; }
+    } catch (ex) {
+      err = ex.message;
+      if (ex.needKey && typeof openKeyModal === 'function') openKeyModal(ex.message);
+    }
     await renderBody();
     if (err && $('rMsg')) { $('rMsg').style.color = ''; $('rMsg').textContent = err; }
   });

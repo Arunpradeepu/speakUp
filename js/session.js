@@ -318,7 +318,8 @@ const Session = (() => {
         $('topicText').textContent = story;
         $('topicCounter').textContent = 'Fun story';
       } catch (err) {
-        toast(err.message);
+        if (err.needKey && typeof openKeyModal === 'function') openKeyModal(err.message);
+        else toast(err.message);
         return setBusy(false);
       }
       $('timerText').textContent = '00:00';
@@ -330,7 +331,7 @@ const Session = (() => {
     await dropReady();
     setBusy(true);
     try {
-      ensureVocab();
+      if (Settings.groqKey) ensureVocab();
       const t = await Groq.generateTopic();
       S.order++;
       S.topic = {
@@ -343,11 +344,15 @@ const Session = (() => {
       $('topicCounter').textContent = `Topic ${S.order} today`;
     } catch (err) {
       stopStream();
-      toast(err.message);
+      if (err.needKey && typeof openKeyModal === 'function') openKeyModal(err.message);
+      else toast(err.message);
       return setBusy(false);
     }
     $('timerText').textContent = '00:00';
-    $('sessionStatus').textContent = 'Take a moment to think, then start';
+    const left = Math.max(0, Settings.trialLimit - Settings.trialUsed);
+    $('sessionStatus').textContent = Settings.groqKey
+      ? 'Take a moment to think, then start'
+      : `Free trial · ${left} topic${left === 1 ? '' : 's'} left after this`;
     setBusy(false);
     setState('ready');
   }
@@ -503,7 +508,7 @@ const Session = (() => {
       }));
       const prev = await DB.get('sessions', 'day-' + S.day);
       let feedback = null;
-      if (S.mode === 'ai' && items.length) {
+      if (S.mode === 'ai' && items.length && Settings.groqKey) {
         try { feedback = await Groq.dayFeedback(items); }
         catch (err) { toast(err.message); }
       }
