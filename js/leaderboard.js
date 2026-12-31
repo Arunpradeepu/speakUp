@@ -264,7 +264,7 @@ const Leaderboard = (() => {
     load();
   }
 
-  $('leaderboardBack').addEventListener('click', goHome);
+  if ($('leaderboardBack')) $('leaderboardBack').addEventListener('click', goHome);
   $('lbEditNameBtn').addEventListener('click', () => {
     const card = $('lbNameCard');
     card.classList.toggle('hidden');

@@ -215,9 +215,8 @@ document.querySelectorAll('.nav-item').forEach(b =>
   b.addEventListener('click', () => {
     const go = b.dataset.go;
     if (go === 'home') goHome();
-    else if (go === 'words') {
-      showScreen('wordsScreen');
-      if (typeof Words !== 'undefined') Words.load();
+    else if (go === 'leaderboard') {
+      if (typeof Leaderboard !== 'undefined') Leaderboard.open();
     } else if (go === 'progress') {
       showScreen('progressScreen');
       if (typeof Progress !== 'undefined') Progress.load();
@@ -283,10 +282,12 @@ $('profileNameInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); saveProfile(); }
 });
 
-/* ═════════ TOPIC PREFERENCES ═════════ */
-$('homeLeaderboardBtn').addEventListener('click', () => {
-  if (typeof Leaderboard !== 'undefined') Leaderboard.open();
+/* ═════════ WORDS & TOPIC PREFERENCES ═════════ */
+$('homeWordsBtn').addEventListener('click', () => {
+  showScreen('wordsScreen');
+  if (typeof Words !== 'undefined') Words.load();
 });
+$('wordsBack').addEventListener('click', goHome);
 $('topicsBack').addEventListener('click', openProfile);
 
 function renderTopicPrefs() {

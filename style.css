@@ -109,11 +109,11 @@ button:active:not(:disabled){transform:scale(.97)}
 /* ── center mic fab + floating pill bottom nav ── */
 .fab,.pill-nav{display:none}
 body[data-screen="home"] .fab,
-body[data-screen="words"] .fab,
+body[data-screen="leaderboard"] .fab,
 body[data-screen="progress"] .fab,
 body[data-screen="profile"] .fab{display:flex}
 body[data-screen="home"] .pill-nav,
-body[data-screen="words"] .pill-nav,
+body[data-screen="leaderboard"] .pill-nav,
 body[data-screen="progress"] .pill-nav,
 body[data-screen="profile"] .pill-nav{display:flex}
 .fab{
@@ -491,7 +491,7 @@ select.field{appearance:none}
 .pod-col.p2 .pod-bar{height:78px}
 .pod-col.p3 .pod-bar{height:64px}
 .lb-sheet{
-  flex:1;background:var(--surface);border-radius:26px 26px 0 0;padding:12px 18px 96px;
+  flex:1;background:var(--surface);border-radius:26px 26px 0 0;padding:12px 18px 150px;
   border-top:1px solid rgba(255,255,255,.1);box-shadow:0 -10px 30px rgba(0,0,0,.35);
   position:relative;z-index:4;min-height:240px;margin-top:-2px;
 }
@@ -506,7 +506,7 @@ select.field{appearance:none}
 .lb-sub{font-size:11px;color:var(--muted);margin-top:2px}
 .lb-pts{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px;color:var(--text);flex-shrink:0}
 .lb-me-pill{
-  position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+  position:fixed;bottom:calc(112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
   background:linear-gradient(135deg,#FF4A8D,#FF2674);color:#FFFFFF;border-radius:999px;padding:6px 16px 6px 6px;
   display:flex;align-items:center;gap:10px;font-weight:800;font-size:13px;
   box-shadow:0 10px 30px rgba(255,59,130,.48);z-index:20;
