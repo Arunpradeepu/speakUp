@@ -292,7 +292,7 @@ const Groq = (() => {
     const mins = Math.max(duration / 60, 0.1);
     let longPauses = 0;
     (segments || []).forEach((s, i, a) => {
-      if (i && s.start - a[i - 1].end > 1.5) longPauses++;
+      if (i && s.start - a[i - 1].end > 2.5) longPauses++;
     });
     return {
       words: n,

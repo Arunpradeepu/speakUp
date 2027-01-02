@@ -216,16 +216,94 @@ const Results = (() => {
     };
   }
 
+  /* ── speaking score (local, no AI key needed) ── */
+  function calcDayScore(topics) {
+    const done = topics.filter(t => t.transcript);
+    const durationSeconds = done.reduce((a, t) => a + (t.duration || 0), 0);
+    const wordCount = done.reduce((a, t) => a + ((t.stats && t.stats.words) || 0), 0);
+    if (durationSeconds < 30 || wordCount < 35) return null;
+
+    const uniqueGrammarErrors = done.reduce((a, t) => a + ((t.mistakes && t.mistakes.length) || 0), 0);
+    const fillerCount = done.reduce((a, t) => a + ((t.stats && t.stats.fillers) || 0), 0);
+    const longPauseCount = done.reduce((a, t) => a + ((t.stats && t.stats.longPauses) || 0), 0);
+
+    const eG = (uniqueGrammarErrors / wordCount) * 100;
+    const sG = Math.max(0, 100 - eG * 8);
+
+    const eF = (fillerCount / wordCount) * 100;
+    const sF = Math.max(0, 100 - eF * 10);
+
+    const eP = longPauseCount / (durationSeconds / 60);
+    const sP = Math.max(0, 100 - eP * 12);
+
+    const score = Math.round(0.50 * sG + 0.30 * sF + 0.20 * sP);
+    const wpm = Math.round(done.reduce((a, t) => a + ((t.stats && t.stats.wpm) || 0), 0) / done.length);
+    return { score, sG, sF, sP, wpm };
+  }
+
+  function scoreLabel(s) {
+    if (s >= 85) return 'Crisp & Clear';
+    if (s >= 72) return 'Solid Flow';
+    if (s >= 58) return 'Building Rhythm';
+    return 'Keep Practicing';
+  }
+
+  function scoreHint(info) {
+    if (!info) return 'Speak at least 30s & 35 words for a score';
+    const pace = info.wpm >= 105 ? 'Good pace' : 'Steady pace';
+    const min = Math.min(info.sG, info.sF, info.sP);
+    if (min >= 85) return `${pace}, clean delivery`;
+    if (min === info.sG) return `${pace}, tighten grammar`;
+    if (min === info.sF) return `${pace}, cut filler words`;
+    return `${pace}, reduce long pauses`;
+  }
+
   /* ── day feedback tab ── */
   async function fbHTML() {
     const done = R.topics.filter(t => t.transcript);
     const secs = R.topics.reduce((a, t) => a + (t.duration || 0), 0);
     const sum = k => done.reduce((a, t) => a + ((t.stats && t.stats[k]) || 0), 0);
     const wpm = done.length ? Math.round(sum('wpm') / done.length) : 0;
-    let h = `<div class="fb-card"><h3>The day in numbers</h3>
-      <div class="chips" style="margin:0"><span class="chip">${R.topics.length} topics</span>
+
+    const todayInfo = calcDayScore(R.topics);
+    let prevScore = null;
+    if (todayInfo) {
+      const all = (await DB.allTopics()).filter(t => !t.skipped && (t.duration > 0 || t.transcript) && t.day < R.day);
+      const byDay = {};
+      all.forEach(t => (byDay[t.day] = byDay[t.day] || []).push(t));
+      const prevDays = Object.keys(byDay).sort().reverse();
+      for (const d of prevDays) {
+        const info = calcDayScore(byDay[d]);
+        if (info) { prevScore = info.score; break; }
+      }
+    }
+
+    const scoreNum = todayInfo ? todayInfo.score : null;
+    const deg = scoreNum !== null ? Math.round((scoreNum / 100) * 360) : 0;
+    const deltaTxt = (scoreNum !== null && prevScore !== null)
+      ? ` · ${(scoreNum - prevScore >= 0 ? '+' : '') + (scoreNum - prevScore)} vs yesterday`
+      : '';
+    const pillTxt = scoreNum !== null ? `${scoreLabel(scoreNum)}${deltaTxt}` : 'Insufficient data';
+
+    let h = `<div class="fb-card score-card">
+      <div class="score-top">
+        <div class="score-ring" style="--deg:${deg}deg">
+          <div class="score-ring-in">
+            <span class="score-num">${scoreNum !== null ? scoreNum : '--'}</span>
+            <span class="score-den">/100</span>
+          </div>
+        </div>
+        <div class="score-meta">
+          <div class="score-title">Speaking Score</div>
+          <div class="score-pill${scoreNum === null ? ' muted-pill' : ''}">${esc(pillTxt)}</div>
+          <div class="muted" style="margin-top:6px">${esc(scoreHint(todayInfo))}</div>
+        </div>
+      </div>
+      <div class="score-div"></div>
+      <div class="chips" style="margin:0"><span class="chip">${R.topics.length} topic${R.topics.length === 1 ? '' : 's'}</span>
       <span class="chip">${mins(secs)} min</span><span class="chip">${wpm} words/min</span>
-      <span class="chip">${sum('fillers')} fillers</span><span class="chip">${sum('longPauses')} long pauses</span></div></div>`;
+      <span class="chip">${sum('fillers')} fillers</span><span class="chip">${sum('longPauses')} long pauses</span></div>
+    </div>`;
 
     const fb = R.session && R.session.feedback;
     if (fb && fb.summary) {
@@ -236,8 +314,10 @@ const Results = (() => {
       if (fb.exercise)
         h += `<div class="fb-card"><h3>Tomorrow's exercise</h3>${esc(fb.exercise)}</div>`;
     } else {
-      h += `<div class="fb-card"><h3>Day feedback</h3>${done.length
-        ? 'Not generated yet.<div class="r-actions"><button class="btn-mint small" data-act="fb">Generate feedback</button></div>'
+      h += `<div class="fb-card"><h3>AI Coach Summary</h3>${done.length
+        ? (Settings.groqKey
+            ? 'Not generated yet.<div class="r-actions"><button class="btn-mint small" data-act="fb">Generate feedback</button></div>'
+            : 'Add your free Groq API key to generate the written AI summary.<div class="r-actions"><button class="btn-outline small" data-act="fb">Add API key</button></div>')
         : 'Record and transcribe at least one topic first.'}<div class="r-msg" id="rMsg"></div></div>`;
     }
 
@@ -465,5 +545,5 @@ const Results = (() => {
     if (err && $('rMsg')) { $('rMsg').style.color = ''; $('rMsg').textContent = err; }
   });
 
-  return { openDay, stopTTS };
+  return { openDay, stopTTS, calcDayScore };
 })();

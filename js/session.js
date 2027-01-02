@@ -69,6 +69,8 @@ const Session = (() => {
     $('selfTopicInput').value = '';
     $('topicCounter').textContent = `Topic ${S.order + 1} today`;
     $('endBtn').textContent = 'End for today';
+    const tc = Settings.topicPrefs.length;
+    if ($('sessionTopicsDesc')) $('sessionTopicsDesc').textContent = `${tc} active topic${tc === 1 ? '' : 's'}`;
     clearFun();
     setModeUI('ai');
     setBusy(false);
@@ -741,6 +743,9 @@ const Session = (() => {
   $('modeToggle').addEventListener('click', e => {
     const b = e.target.closest('.mode-btn');
     if (b) switchMode(b.dataset.mode);
+  });
+  $('sessionTopicsBtn').addEventListener('click', () => {
+    if (typeof openTopics === 'function') openTopics('session');
   });
   function toggleHint(which) {
     const wordsOpen = which === 'words' && $('sessionWordsBody').classList.contains('hidden');

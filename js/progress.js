@@ -75,6 +75,120 @@ const Progress = (() => {
     return `<div class="week-strip">${cols.join('')}</div>`;
   }
 
+  function buildWeeklyInsights(byDay) {
+    const today = new Date();
+    const todayKey = DB.dayKey();
+    const monOffset = (today.getDay() + 6) % 7;
+    const monDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - monOffset);
+    const monTs = monDate.getTime();
+    const calc = (typeof Results !== 'undefined' && Results.calcDayScore) ? Results.calcDayScore : () => null;
+
+    const weekDays = [];
+    let totalSessions = 0, totalSecs = 0, totalWords = 0, activeDays = 0;
+    for (let i = 0; i < 7; i++) {
+      const ts = monTs + i * 864e5;
+      const d = new Date(ts);
+      const key = DB.dayKey(ts);
+      const list = byDay[key] || [];
+      const done = list.filter(t => t.transcript);
+      const info = calc(list);
+      if (list.length) activeDays++;
+      totalSessions += list.length;
+      totalSecs += done.reduce((a, t) => a + (t.duration || 0), 0);
+      totalWords += done.reduce((a, t) => a + ((t.stats && t.stats.words) || 0), 0);
+      weekDays.push({
+        key,
+        dow: DOW[i],
+        dateLbl: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        isToday: key === todayKey,
+        score: info ? info.score : null,
+      });
+    }
+
+    const scored = weekDays.filter(d => d.score !== null);
+    const weeklyAvg = scored.length
+      ? Math.round(scored.reduce((a, d) => a + d.score, 0) / scored.length)
+      : null;
+
+    const prevScores = [];
+    for (let i = 1; i <= 7; i++) {
+      const key = DB.dayKey(monTs - i * 864e5);
+      const info = calc(byDay[key] || []);
+      if (info) prevScores.push(info.score);
+    }
+    const prevAvg = prevScores.length
+      ? Math.round(prevScores.reduce((a, s) => a + s, 0) / prevScores.length)
+      : null;
+
+    const deg = weeklyAvg !== null ? Math.round((weeklyAvg / 100) * 360) : 0;
+    const diff = (weeklyAvg !== null && prevAvg !== null) ? weeklyAvg - prevAvg : null;
+    const diffHtml = diff !== null
+      ? `<div class="wk-delta${diff < 0 ? ' neg' : ''}">${diff >= 0 ? '+' : ''}${diff} vs last week</div>`
+      : '';
+    const subScore = weeklyAvg === null
+      ? 'Speak 30s+ to unlock score'
+      : diff !== null && diff > 0
+        ? `Solid Improvement · ${activeDays} day${activeDays === 1 ? '' : 's'} active`
+        : `${activeDays} day${activeDays === 1 ? '' : 's'} active this week`;
+
+    const wpm = totalSecs >= 10 ? Math.round(totalWords / (totalSecs / 60)) : 0;
+    let speedTag = 'No Data', speedSub = 'Speak to measure · 90–120 range';
+    if (wpm > 0 && wpm < 90) { speedTag = 'Slow & Careful'; speedSub = 'Deliberate pace · 90–120 range'; }
+    else if (wpm >= 90 && wpm <= 120) { speedTag = 'Optimal Speed'; speedSub = 'Steady & natural pace · 90–120 range'; }
+    else if (wpm > 120) { speedTag = 'Fast Pace'; speedSub = 'Brisk delivery · 90–120 range'; }
+
+    const avgBottom = weeklyAvg !== null ? Math.min(95, Math.max(8, weeklyAvg)) : null;
+    const barsHtml = weekDays.map(d => {
+      const hPct = d.score !== null ? Math.max(12, d.score) : 6;
+      return `<div class="trend-col${d.isToday ? ' today' : ''}">
+        <div class="trend-track">
+          <div class="trend-val">${d.score !== null ? d.score : ''}</div>
+          <div class="trend-bar${d.score === null ? ' empty-bar' : ''}" style="height:${hPct}%"></div>
+        </div>
+        <div class="trend-dow">${d.dow}</div>
+        ${d.isToday ? `<div class="trend-today-pill">${esc(d.dateLbl)}</div>` : '<div class="trend-today-sp"></div>'}
+      </div>`;
+    }).join('');
+
+    const totalMins = Math.round(totalSecs / 60);
+    return `
+      <div class="wk-grid">
+        <div class="prog-card wk-card">
+          <div class="wk-title">Weekly Speaking Score</div>
+          <div class="score-ring wk-ring" style="--deg:${deg}deg">
+            <div class="score-ring-in">
+              <span class="score-num">${weeklyAvg !== null ? weeklyAvg : '--'}</span>
+              <span class="score-den">/100</span>
+            </div>
+          </div>
+          ${diffHtml}
+          <div class="muted" style="font-size:12px">${esc(subScore)}</div>
+          <div class="muted" style="font-size:11px;opacity:.75">Quality Score (0–100)</div>
+        </div>
+
+        <div class="prog-card wk-card">
+          <div class="wk-title">Speaking Speed</div>
+          <div class="wk-wpm">${wpm || '--'} <span>WPM</span></div>
+          <div class="wk-speed-pill">${speedTag}</div>
+          <div class="muted" style="font-size:12px">${speedSub}</div>
+          <div class="wk-note">Independent metric — excluded from quality score to keep evaluation fair</div>
+        </div>
+      </div>
+
+      <div class="prog-card trend-card">
+        <div>
+          <div class="wk-title" style="font-size:16px">Daily Score Trend</div>
+          <div class="muted" style="margin-top:2px">Target: 80+ · Weekly Avg: ${weeklyAvg !== null ? weeklyAvg : '--'}</div>
+        </div>
+        <div class="trend-chart">
+          ${avgBottom !== null ? `<div class="trend-avg-line" style="bottom:calc(${avgBottom}% * 0.72 + 28px)"><span>Avg: ${weeklyAvg}</span></div>` : ''}
+          <div class="trend-bars">${barsHtml}</div>
+        </div>
+        <div class="muted" style="text-align:center;font-size:12px">${totalSessions} session${totalSessions === 1 ? '' : 's'} · ${totalMins} min${totalMins === 1 ? '' : 's'} total spoken · ${activeDays} active day${activeDays === 1 ? '' : 's'}</div>
+      </div>
+    `;
+  }
+
   function buildHeatmap(byDay) {
     const cells = [];
     for (let i = 90; i >= 0; i--) {
@@ -178,6 +292,8 @@ const Progress = (() => {
         </div>
         ${buildHeatmap(byDay)}
       </div>
+
+      ${buildWeeklyInsights(byDay)}
 
       ${buildCalendar(byDay)}
     `;

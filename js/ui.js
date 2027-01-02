@@ -189,6 +189,9 @@ async function loadHome() {
   days.forEach((day, i) => {
     const ts = byDay[day];
     const mins = Math.max(1, Math.round(ts.reduce((a, t) => a + (t.duration || 0), 0) / 60));
+    const info = (typeof Results !== 'undefined' && Results.calcDayScore) ? Results.calcDayScore(ts) : null;
+    const score = info ? info.score : null;
+    const deg = score !== null ? Math.round((score / 100) * 360) : 0;
     const card = document.createElement('div');
     card.className = 'day-card';
     card.style.animationDelay = (i * 40) + 'ms';
@@ -197,7 +200,9 @@ async function loadHome() {
         <div class="day-title">${esc(fmtDay(day))}</div>
         <div class="muted">${ts.length} topic${ts.length > 1 ? 's' : ''} · ${mins} min</div>
       </div>
-      <span class="muted">Read &amp; listen ›</span>`;
+      <div class="day-ring" style="--deg:${deg}deg">
+        <div class="day-ring-in">${score !== null ? score : '--'}</div>
+      </div>`;
     card.addEventListener('click', () => {
       if (typeof Results !== 'undefined') Results.openDay(day);
       else toast('Results screen comes in chunk 6');
@@ -252,7 +257,8 @@ function openProfile() {
   showScreen('profileScreen');
 }
 
-$('profileTopicsBtn').addEventListener('click', openTopics);
+let topicsReturnTo = 'profile';
+$('profileTopicsBtn').addEventListener('click', () => openTopics('profile'));
 $('profileThemeToggle').addEventListener('click', e => {
   const b = e.target.closest('.mode-btn');
   if (!b) return;
@@ -288,7 +294,15 @@ $('homeWordsBtn').addEventListener('click', () => {
   if (typeof Words !== 'undefined') Words.load();
 });
 $('wordsBack').addEventListener('click', goHome);
-$('topicsBack').addEventListener('click', openProfile);
+$('topicsBack').addEventListener('click', () => {
+  if (topicsReturnTo === 'session') {
+    const count = Settings.topicPrefs.length;
+    if ($('sessionTopicsDesc')) $('sessionTopicsDesc').textContent = `${count} active topic${count === 1 ? '' : 's'}`;
+    showScreen('sessionScreen');
+  } else {
+    openProfile();
+  }
+});
 
 function renderTopicPrefs() {
   const selected = new Set(Settings.topicPrefs);
@@ -309,7 +323,8 @@ function renderTopicPrefs() {
   }).join('');
 }
 
-function openTopics() {
+function openTopics(from = 'profile') {
+  topicsReturnTo = from;
   $('customTopicInput').value = '';
   setMsg($('topicPrefMsg'), '');
   renderTopicPrefs();
